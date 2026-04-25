@@ -127,8 +127,8 @@ export function CreateTaskForm() {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="border-b">
-          <CardTitle>创建视频任务</CardTitle>
-          <CardDescription>逐条填写数字人、RunningHub 任务 ID 与文案来源，提交后仅写入 gen_task。</CardDescription>
+          <CardTitle>创建视频生成任务</CardTitle>
+          <CardDescription>批量为每一个数字人选择或创建文案后创建视频生成任务</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {loading ? <CreateTaskSkeleton /> : null}
@@ -225,7 +225,7 @@ export function CreateTaskForm() {
                           <SelectContent>
                             <SelectGroup>
                               <SelectLabel>选择方式</SelectLabel>
-                              <SelectItem value="direct">直接填写文案</SelectItem>
+                              <SelectItem value="direct">直接输入文案</SelectItem>
                               <SelectItem value="existing">选择已有文案</SelectItem>
                             </SelectGroup>
                           </SelectContent>
@@ -257,12 +257,12 @@ export function CreateTaskForm() {
                           </SelectContent>
                         </Select>
                         {unusedScripts.length === 0 ? (
-                          <div className="text-xs text-muted-foreground">当前没有未使用文案，可切换为直接填写文案。</div>
+                          <div className="text-xs text-muted-foreground">当前没有未使用文案，可切换为输入文案。</div>
                         ) : null}
                       </div>
                     ) : (
                       <div className="flex flex-col gap-2 md:col-span-2">
-                        <Label htmlFor={`content-${item.key}`}>直填文案</Label>
+                        <Label htmlFor={`content-${item.key}`}>文案内容</Label>
                         <Textarea
                           id={`content-${item.key}`}
                           rows={6}
