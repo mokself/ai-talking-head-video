@@ -93,7 +93,7 @@ export function TasksClient() {
                     <TableCell>
                       {task.outputPath ? (
                         <a
-                          href={task.outputPath}
+                          href={`/api/tasks/${task.runninghubId}/video`}
                           target="_blank"
                           rel="noreferrer"
                           className="text-sm text-primary underline-offset-4 hover:underline"
@@ -126,7 +126,7 @@ function TaskPreview({ task }: { task: TaskItem }) {
     }
   )
 
-  const imageUrl = data?.coverUrl ?? task.avatarPath
+  const imageUrl = data?.coverUrl ?? (task.avatarId ? `/api/avatars/${task.avatarId}/image` : null)
   const alt = task.avatarName ? `${task.avatarName} 预览` : "任务预览"
 
   if (!imageUrl) {
