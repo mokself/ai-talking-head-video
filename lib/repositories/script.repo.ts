@@ -7,16 +7,42 @@ import { bitToBoolean, type VideoScriptRecord } from "@/lib/db/types"
 
 type ScriptRow = RowDataPacket & VideoScriptRecord
 
-export async function listScripts() {
-  const rows = await dbQuery<ScriptRow[]>(
-    `
-      SELECT id, content, used, used_avatar_id, create_time
-      FROM video_script
-      ORDER BY id DESC
-    `
-  )
+type ScriptCountRow = RowDataPacket & {
+  total: number
+}
 
-  return rows.map(mapScript)
+export async function listScripts({
+  page,
+  pageSize,
+}: {
+  page: number
+  pageSize: number
+}) {
+  const offset = (page - 1) * pageSize
+  const [rows, countRows] = await Promise.all([
+    dbQuery<ScriptRow[]>(
+      `
+        SELECT id, content, used, used_avatar_id, create_time
+        FROM video_script
+        ORDER BY id DESC
+        LIMIT ? OFFSET ?
+      `,
+      [pageSize, offset]
+    ),
+    dbQuery<ScriptCountRow[]>(
+      `
+        SELECT COUNT(*) AS total
+        FROM video_script
+      `
+    ),
+  ])
+
+  const total = Number(countRows[0]?.total ?? 0)
+
+  return {
+    data: rows.map(mapScript),
+    total,
+  }
 }
 
 export async function getScriptById(id: number, connection?: PoolConnection) {
