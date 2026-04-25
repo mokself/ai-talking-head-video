@@ -36,3 +36,4 @@ pnpm-debug.log*
 next-env.d.ts
 
 /public/generated-covers
+/public/uploads

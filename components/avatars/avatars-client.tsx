@@ -110,69 +110,75 @@ export function AvatarsClient() {
           ) : null}
           {!isLoading && avatars.length > 0 ? (
             <div className="grid gap-4 xl:grid-cols-5">
-              {avatars.map((avatar) => (
-                <Card key={avatar.id} size="sm">
-                  <CardHeader className="border-b">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex flex-col gap-1">
-                        <CardTitle className="text-base">
-                          {avatar.name}
-                        </CardTitle>
-                        <CardDescription>
-                          {new Date(avatar.createTime).toLocaleString()}
-                        </CardDescription>
+              {avatars.map((avatar) => {
+                const imageUrl = `/api/avatars/${avatar.id}/image?v=${encodeURIComponent(avatar.avatarPath)}`
+                const voiceUrl = `/api/avatars/${avatar.id}/voice?v=${encodeURIComponent(avatar.voicePath)}`
+
+                return (
+                  <Card key={avatar.id} size="sm">
+                    <CardHeader className="border-b">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-col gap-1">
+                          <CardTitle className="text-base">
+                            {avatar.name}
+                          </CardTitle>
+                          <CardDescription>
+                            {new Date(avatar.createTime).toLocaleString()}
+                          </CardDescription>
+                        </div>
+                        <Badge variant={avatar.enable ? "default" : "secondary"}>
+                          {avatar.enable ? "启用" : "禁用"}
+                        </Badge>
                       </div>
-                      <Badge variant={avatar.enable ? "default" : "secondary"}>
-                        {avatar.enable ? "启用" : "禁用"}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-4">
-                    <div>
-                      <div className="overflow-hidden rounded-md border bg-muted/30">
-                        <PhotoProvider>
-                          <PhotoView src={`/api/avatars/${avatar.id}/image`}>
-                            <Image
-                              src={`/api/avatars/${avatar.id}/image`}
-                              alt={avatar.name}
-                              width={168}
-                              height={168}
-                              unoptimized
-                              className="h-auto max-h-80 w-full object-cover"
-                            />
-                          </PhotoView>
-                        </PhotoProvider>
-                      </div>
-                      <audio
-                        controls
-                        preload="metadata"
-                        className="mt-2 w-full"
-                      >
-                        <source src={`/api/avatars/${avatar.id}/voice`} />
-                      </audio>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <DeleteAvatarDialog
-                          avatar={avatar}
-                          onDeleted={() => void mutate()}
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setEditing(avatar)
-                            setOpen(true)
-                          }}
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-4">
+                      <div>
+                        <div className="overflow-hidden rounded-md border bg-muted/30">
+                          <PhotoProvider>
+                            <PhotoView src={imageUrl}>
+                              <Image
+                                src={imageUrl}
+                                alt={avatar.name}
+                                width={168}
+                                height={168}
+                                unoptimized
+                                className="h-auto max-h-80 w-full object-cover"
+                              />
+                            </PhotoView>
+                          </PhotoProvider>
+                        </div>
+                        <audio
+                          key={voiceUrl}
+                          controls
+                          preload="metadata"
+                          className="mt-2 w-full"
                         >
-                          <PencilIcon data-icon="inline-start" />
-                          编辑
-                        </Button>
+                          <source src={voiceUrl} />
+                        </audio>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                      <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <DeleteAvatarDialog
+                            avatar={avatar}
+                            onDeleted={() => void mutate()}
+                          />
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setEditing(avatar)
+                              setOpen(true)
+                            }}
+                          >
+                            <PencilIcon data-icon="inline-start" />
+                            编辑
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
             </div>
           ) : null}
         </CardContent>
