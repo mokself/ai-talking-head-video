@@ -13,7 +13,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const page = getPositiveInteger(searchParams.get("page"), DEFAULT_PAGE)
     const pageSize = getPageSize(searchParams.get("pageSize"))
-    const { data, total } = await listScripts({ page, pageSize })
+    const used = getBoolean(searchParams.get("used"))
+    const { data, total } = await listScripts({ used, page, pageSize })
     const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
     return NextResponse.json({
@@ -55,6 +56,14 @@ function getPositiveInteger(value: string | null, fallback: number) {
   }
 
   return parsed
+}
+
+function getBoolean(value: string | null) {
+  if (value === null) {
+    return null
+  }
+
+  return value === "true" ? true : false
 }
 
 function getPageSize(value: string | null) {

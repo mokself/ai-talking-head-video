@@ -49,21 +49,19 @@ function createExistingDraft(): ExistingItemDraft {
   return {
     key: crypto.randomUUID(),
     avatarId: "",
-    taskId: "",
-    mode: "existing",
+    mode: "direct",
     scriptId: "",
   }
 }
 
 export function CreateTaskForm() {
   const { data: avatarsData, isLoading: avatarsLoading } = useSWR("/api/avatars", avatarFetcher)
-  const { data: scriptsData, isLoading: scriptsLoading } = useSWR("/api/scripts", scriptFetcher)
+  const { data: scriptsData, isLoading: scriptsLoading } = useSWR("/api/scripts?used=false", scriptFetcher)
   const [items, setItems] = useState<ItemDraft[]>([createExistingDraft()])
   const [submitting, setSubmitting] = useState(false)
 
   const avatars = useMemo(() => (avatarsData ?? []).filter((avatar) => avatar.enable), [avatarsData])
-  const scripts = useMemo(() => scriptsData ?? [], [scriptsData])
-  const unusedScripts = useMemo(() => scripts.filter((script) => !script.used), [scripts])
+  const unusedScripts = useMemo(() => scriptsData ?? [], [scriptsData])
 
   const updateItem = (key: string, updater: (item: ItemDraft) => ItemDraft) => {
     setItems((current) => current.map((item) => (item.key === key ? updater(item) : item)))
@@ -97,7 +95,6 @@ export function CreateTaskForm() {
             return {
               mode: "existing" as const,
               avatarId: Number(item.avatarId),
-              taskId: Number(item.taskId),
               scriptId: Number(item.scriptId),
             }
           }
@@ -105,7 +102,6 @@ export function CreateTaskForm() {
           return {
             mode: "direct" as const,
             avatarId: Number(item.avatarId),
-            taskId: Number(item.taskId),
             content: item.content,
           }
         }),
@@ -193,60 +189,49 @@ export function CreateTaskForm() {
                       </Select>
                     </div>
                     <div className="flex flex-col gap-2">
-                      <Label htmlFor={`task-id-${item.key}`}>RunningHub 任务 ID</Label>
-                      <Input
-                        id={`task-id-${item.key}`}
-                        inputMode="numeric"
-                        value={item.taskId}
-                        onChange={(event) => {
-                          updateItem(item.key, (current) => ({ ...current, taskId: event.target.value }))
-                        }}
-                        placeholder="例如 10001"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-2 md:col-span-2">
-                      <Label htmlFor={`mode-${item.key}`}>文案来源</Label>
-                      <Select
-                        value={item.mode}
-                        onValueChange={(value: "existing" | "direct") => {
-                          updateItem(item.key, (current) => {
-                            if (value === current.mode) {
-                              return current
-                            }
+                      <div className="flex flex-col gap-2 md:col-span-2">
+                        <Label htmlFor={`mode-${item.key}`}>文案来源</Label>
+                        <Select
+                          value={item.mode}
+                          onValueChange={(value: "existing" | "direct") => {
+                            updateItem(item.key, (current) => {
+                              if (value === current.mode) {
+                                return current
+                              }
 
-                            if (value === "existing") {
+                              if (value === "existing") {
+                                return {
+                                  key: current.key,
+                                  avatarId: current.avatarId,
+                                  taskId: current.taskId,
+                                  mode: "existing",
+                                  scriptId: "",
+                                }
+                              }
+
                               return {
                                 key: current.key,
                                 avatarId: current.avatarId,
                                 taskId: current.taskId,
-                                mode: "existing",
-                                scriptId: "",
+                                mode: "direct",
+                                content: "",
                               }
-                            }
-
-                            return {
-                              key: current.key,
-                              avatarId: current.avatarId,
-                              taskId: current.taskId,
-                              mode: "direct",
-                              content: "",
-                            }
-                          })
-                        }}
-                      >
-                        <SelectTrigger id={`mode-${item.key}`} className="w-full md:w-65">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectLabel>选择方式</SelectLabel>
-                            <SelectItem value="existing">选择已有文案</SelectItem>
-                            <SelectItem value="direct">直接填写文案</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {item.mode === "existing" ? (
+                            })
+                          }}
+                        >
+                          <SelectTrigger id={`mode-${item.key}`} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectLabel>选择方式</SelectLabel>
+                              <SelectItem value="direct">直接填写文案</SelectItem>
+                              <SelectItem value="existing">选择已有文案</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {item.mode === "existing" ? (
                       <div className="flex flex-col gap-2 md:col-span-2">
                         <Label htmlFor={`script-${item.key}`}>已有文案</Label>
                         <Select
@@ -291,6 +276,7 @@ export function CreateTaskForm() {
                         />
                       </div>
                     )}
+                    </div>
                   </CardContent>
                 </Card>
               ))}

@@ -4,6 +4,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise"
 
 import { dbExecute, dbQuery } from "@/lib/db/mysql"
 import { bitToBoolean, type VideoScriptRecord } from "@/lib/db/types"
+import { is } from "zod/locales"
 
 type ScriptRow = RowDataPacket & VideoScriptRecord
 
@@ -12,9 +13,11 @@ type ScriptCountRow = RowDataPacket & {
 }
 
 export async function listScripts({
+  used,
   page,
   pageSize,
 }: {
+  used: boolean | null
   page: number
   pageSize: number
 }) {
@@ -24,16 +27,19 @@ export async function listScripts({
       `
         SELECT id, content, used, used_avatar_id, create_time
         FROM video_script
+        ${used === null ? "" : "WHERE used = ?"}
         ORDER BY id DESC
         LIMIT ? OFFSET ?
       `,
-      [pageSize, offset]
+      [...(used !== null ? [used] : []), pageSize, offset]
     ),
     dbQuery<ScriptCountRow[]>(
       `
         SELECT COUNT(*) AS total
         FROM video_script
-      `
+        ${used === null ? "" : "WHERE used = ?"}
+      `,
+      [...(used !== null ? [used] : [])]
     ),
   ])
 
