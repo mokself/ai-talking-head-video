@@ -4,10 +4,8 @@ import Image from "next/image"
 import { useMemo, useState } from "react"
 import useSWR from "swr"
 import { BotIcon, PencilIcon, PlusIcon } from "lucide-react"
-import { toast } from "sonner"
 
 import type { AvatarItem } from "@/lib/types"
-import { requestJson } from "@/lib/utils/request"
 import { AvatarFormDialog } from "@/components/avatars/avatar-form-dialog"
 import { DeleteAvatarDialog } from "@/components/avatars/delete-avatar-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -27,17 +25,67 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PhotoProvider, PhotoView } from "react-photo-view"
 
-const fetcher = (url: string) => requestJson<AvatarItem[]>(url)
+type AvatarListResponse = {
+  data: AvatarItem[]
+  pagination: {
+    page: number
+    pageSize: number
+    total: number
+    totalPages: number
+  }
+}
+
+const PAGE_SIZE = 10
+
+async function fetcher(url: string) {
+  const response = await fetch(url)
+  const payload = (await response.json().catch(() => null)) as
+    | AvatarListResponse
+    | { message?: string }
+    | null
+
+  if (
+    !response.ok ||
+    !payload ||
+    !("data" in payload) ||
+    !("pagination" in payload)
+  ) {
+    throw new Error(
+      payload && "message" in payload
+        ? (payload.message ?? "请求失败")
+        : "请求失败"
+    )
+  }
+
+  return payload
+}
 
 export function AvatarsClient() {
-  const { data, isLoading, mutate } = useSWR("/api/avatars", fetcher)
+  const [page, setPage] = useState(1)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<AvatarItem | null>(null)
+  const requestUrl = `/api/avatars?page=${page}&pageSize=${PAGE_SIZE}`
+  const { data, isLoading, mutate, isValidating } = useSWR(
+    requestUrl,
+    fetcher,
+    {
+      keepPreviousData: true,
+    }
+  )
 
-  const avatars = useMemo(() => data ?? [], [data])
+  const avatars = useMemo(() => data?.data ?? [], [data])
+  const pagination = data?.pagination
+  const totalPages = pagination?.totalPages ?? 1
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen)
@@ -46,17 +94,20 @@ export function AvatarsClient() {
     }
   }
 
-  const onToggleEnable = async (avatar: AvatarItem, enable: boolean) => {
-    try {
-      await requestJson(`/api/avatars/${avatar.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ enable }),
-      })
-      toast.success(enable ? "已启用数字人" : "已禁用数字人")
-      void mutate()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "更新失败")
+  const refreshCurrentPage = async () => {
+    const nextData = await mutate()
+
+    if (page > 1 && nextData && nextData.data.length === 0) {
+      setPage((current) => current - 1)
     }
+  }
+
+  const goToPreviousPage = () => {
+    setPage((current) => Math.max(current - 1, 1))
+  }
+
+  const goToNextPage = () => {
+    setPage((current) => Math.min(current + 1, totalPages))
   }
 
   return (
@@ -109,77 +160,129 @@ export function AvatarsClient() {
             </Empty>
           ) : null}
           {!isLoading && avatars.length > 0 ? (
-            <div className="grid gap-4 xl:grid-cols-5">
-              {avatars.map((avatar) => {
-                const imageUrl = `/api/avatars/${avatar.id}/image?v=${encodeURIComponent(avatar.avatarPath)}`
-                const voiceUrl = `/api/avatars/${avatar.id}/voice?v=${encodeURIComponent(avatar.voicePath)}`
+            <>
+              <div className="grid gap-4 xl:grid-cols-5">
+                {avatars.map((avatar) => {
+                  const imageUrl = `/api/avatars/${avatar.id}/image?v=${encodeURIComponent(avatar.avatarPath)}`
+                  const voiceUrl = `/api/avatars/${avatar.id}/voice?v=${encodeURIComponent(avatar.voicePath)}`
 
-                return (
-                  <Card key={avatar.id} size="sm">
-                    <CardHeader className="border-b">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex flex-col gap-1">
-                          <CardTitle className="text-base">
-                            {avatar.name}
-                          </CardTitle>
-                          <CardDescription>
-                            {new Date(avatar.createTime).toLocaleString()}
-                          </CardDescription>
-                        </div>
-                        <Badge variant={avatar.enable ? "default" : "secondary"}>
-                          {avatar.enable ? "启用" : "禁用"}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-4">
-                      <div>
-                        <div className="overflow-hidden rounded-md border bg-muted/30">
-                          <PhotoProvider>
-                            <PhotoView src={imageUrl}>
-                              <Image
-                                src={imageUrl}
-                                alt={avatar.name}
-                                width={168}
-                                height={168}
-                                unoptimized
-                                className="h-auto max-h-80 w-full object-cover"
-                              />
-                            </PhotoView>
-                          </PhotoProvider>
-                        </div>
-                        <audio
-                          key={voiceUrl}
-                          controls
-                          preload="metadata"
-                          className="mt-2 w-full"
-                        >
-                          <source src={voiceUrl} />
-                        </audio>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <DeleteAvatarDialog
-                            avatar={avatar}
-                            onDeleted={() => void mutate()}
-                          />
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setEditing(avatar)
-                              setOpen(true)
-                            }}
+                  return (
+                    <Card key={avatar.id} size="sm">
+                      <CardHeader className="border-b">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-col gap-1">
+                            <CardTitle className="text-base">
+                              {avatar.name}
+                            </CardTitle>
+                            <CardDescription>
+                              {new Date(avatar.createTime).toLocaleString()}
+                            </CardDescription>
+                          </div>
+                          <Badge
+                            variant={avatar.enable ? "default" : "secondary"}
                           >
-                            <PencilIcon data-icon="inline-start" />
-                            编辑
-                          </Button>
+                            {avatar.enable ? "启用" : "禁用"}
+                          </Badge>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </div>
+                      </CardHeader>
+                      <CardContent className="flex flex-col gap-4">
+                        <div>
+                          <div className="overflow-hidden rounded-md border bg-muted/30">
+                            <PhotoProvider>
+                              <PhotoView src={imageUrl}>
+                                <Image
+                                  src={imageUrl}
+                                  alt={avatar.name}
+                                  width={168}
+                                  height={168}
+                                  unoptimized
+                                  className="h-auto max-h-80 w-full object-cover"
+                                />
+                              </PhotoView>
+                            </PhotoProvider>
+                          </div>
+                          <audio
+                            key={voiceUrl}
+                            controls
+                            preload="metadata"
+                            className="mt-2 w-full"
+                          >
+                            <source src={voiceUrl} />
+                          </audio>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <DeleteAvatarDialog
+                              avatar={avatar}
+                              onDeleted={() => void refreshCurrentPage()}
+                            />
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setEditing(avatar)
+                                setOpen(true)
+                              }}
+                            >
+                              <PencilIcon data-icon="inline-start" />
+                              编辑
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </div>
+              <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-sm text-muted-foreground">
+                  第 {pagination?.page ?? page} / {totalPages} 页，共{" "}
+                  {pagination?.total ?? avatars.length} 条
+                </div>
+                <Pagination className="mx-0 w-auto justify-end">
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          if (page <= 1 || isValidating) {
+                            return
+                          }
+
+                          goToPreviousPage()
+                        }}
+                        aria-disabled={page <= 1 || isValidating}
+                        className={
+                          page <= 1 || isValidating
+                            ? "pointer-events-none opacity-50"
+                            : undefined
+                        }
+                      />
+                    </PaginationItem>
+                    <PaginationItem>
+                      <PaginationNext
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          if (page >= totalPages || isValidating) {
+                            return
+                          }
+
+                          goToNextPage()
+                        }}
+                        aria-disabled={page >= totalPages || isValidating}
+                        className={
+                          page >= totalPages || isValidating
+                            ? "pointer-events-none opacity-50"
+                            : undefined
+                        }
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+            </>
           ) : null}
         </CardContent>
       </Card>
@@ -188,7 +291,7 @@ export function AvatarsClient() {
         avatar={editing}
         open={open}
         onOpenChange={handleOpenChange}
-        onSuccess={() => void mutate()}
+        onSuccess={() => void refreshCurrentPage()}
       />
     </div>
   )

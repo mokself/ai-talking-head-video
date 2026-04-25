@@ -17,17 +17,44 @@ const avatarBaseFields = `
 
 type AvatarRow = RowDataPacket & AvatarRecord
 
-export async function listAvatars() {
-  const rows = await dbQuery<AvatarRow[]>(
-    `
-      SELECT ${avatarBaseFields}
-      FROM avatar
-      WHERE COALESCE(deleted, b'0') = b'0'
-      ORDER BY id DESC
-    `
-  )
+type AvatarCountRow = RowDataPacket & {
+  total: number
+}
 
-  return rows.map(mapAvatar)
+export async function listAvatars({
+  page,
+  pageSize,
+}: {
+  page: number
+  pageSize: number
+}) {
+  const offset = (page - 1) * pageSize
+  const [rows, countRows] = await Promise.all([
+    dbQuery<AvatarRow[]>(
+      `
+        SELECT ${avatarBaseFields}
+        FROM avatar
+        WHERE COALESCE(deleted, b'0') = b'0'
+        ORDER BY id DESC
+        LIMIT ? OFFSET ?
+      `,
+      [pageSize, offset]
+    ),
+    dbQuery<AvatarCountRow[]>(
+      `
+        SELECT COUNT(*) AS total
+        FROM avatar
+        WHERE COALESCE(deleted, b'0') = b'0'
+      `
+    ),
+  ])
+
+  const total = Number(countRows[0]?.total ?? 0)
+
+  return {
+    data: rows.map(mapAvatar),
+    total,
+  }
 }
 
 export async function getAvatarById(id: number, connection?: PoolConnection) {
