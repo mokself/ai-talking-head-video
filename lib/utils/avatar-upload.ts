@@ -21,7 +21,7 @@ export async function saveAvatarImageFile(file: File) {
     mimeTypes: imageMimeTypes,
     extensions: imageExtensions,
     maxSize: MAX_IMAGE_SIZE,
-    fieldLabel: "数字人图片",
+    fieldLabel: "数字人形象图片",
   })
 }
 
@@ -32,7 +32,7 @@ export async function saveAvatarVoiceFile(file: File) {
     mimeTypes: voiceMimeTypes,
     extensions: voiceExtensions,
     maxSize: MAX_VOICE_SIZE,
-    fieldLabel: "数字人语音",
+    fieldLabel: "数字人声音",
   })
 }
 

@@ -118,7 +118,7 @@ export function AvatarsClient() {
             <div className="flex flex-col gap-1">
               <CardTitle>数字人管理</CardTitle>
               <CardDescription>
-                维护数字人形象、语音文件和启用状态。
+                维护数字人形象、声音文件和启用状态。
               </CardDescription>
             </div>
             <div className="flex justify-end">
@@ -129,7 +129,7 @@ export function AvatarsClient() {
                 }}
               >
                 <PlusIcon data-icon="inline-start" />
-                新增数字人
+                新增
               </Button>
             </div>
           </div>

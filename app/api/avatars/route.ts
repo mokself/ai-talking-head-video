@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const name = getRequiredTextField(formData, "name", "名称不能为空")
     const enable = getBooleanField(formData, "enable") ?? true
     const avatarFile = getRequiredFileField(formData, "avatarFile", "请上传数字人图片")
-    const voiceFile = getRequiredFileField(formData, "voiceFile", "请上传数字人语音")
+    const voiceFile = getRequiredFileField(formData, "voiceFile", "请上传数字人声音")
 
     const input = avatarPayloadSchema.parse({
       name,
