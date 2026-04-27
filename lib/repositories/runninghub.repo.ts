@@ -1,32 +1,32 @@
 import "server-only"
 
-import type { RowDataPacket } from "mysql2/promise"
+import type { PoolConnection, RowDataPacket } from "mysql2/promise"
 
-import { dbQuery } from "@/lib/db/mysql"
+import { dbExecute, dbQuery } from "@/lib/db/mysql"
 import { bitToBoolean, type RunninghubTaskRecord } from "@/lib/db/types"
 
 type RunninghubRow = RowDataPacket & RunninghubTaskRecord
 
 export async function getRunninghubTaskById(id: number, connection?: PoolConnection) {
   const [rows] = connection
-  ? await connection.query<RunninghubRow[]>(
-    `
-      SELECT id, task_id, workflow_id, client_id, status, prompt_tips, request_body, result_body, complete, output_path, create_time
-      FROM runninghub_task
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [id]
-  )
-  : await dbQuery<RunninghubRow[]>(
-    `
-      SELECT id, task_id, workflow_id, client_id, status, prompt_tips, request_body, result_body, complete, output_path, create_time
-      FROM runninghub_task
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [id]
-  )
+    ? await connection.query<RunninghubRow[]>(
+        `
+          SELECT id, task_id, workflow_id, client_id, status, prompt_tips, request_body, result_body, complete, output_path, create_time
+          FROM runninghub_task
+          WHERE id = ?
+          LIMIT 1
+        `,
+        [id]
+      )
+    : [await dbQuery<RunninghubRow[]>(
+        `
+          SELECT id, task_id, workflow_id, client_id, status, prompt_tips, request_body, result_body, complete, output_path, create_time
+          FROM runninghub_task
+          WHERE id = ?
+          LIMIT 1
+        `,
+        [id]
+      )]
 
   const row = rows[0]
 

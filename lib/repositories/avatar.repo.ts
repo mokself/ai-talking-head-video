@@ -15,6 +15,16 @@ const avatarBaseFields = `
   COALESCE(deleted, b'0') AS deleted
 `
 
+export interface AvatarRepo {
+  id: number
+  name: string
+  avatarPath: string
+  voicePath: string
+  enable: boolean
+  deleted: boolean
+  createTime: Date
+}
+
 type AvatarRow = RowDataPacket & AvatarRecord
 
 type AvatarCountRow = RowDataPacket & {
@@ -112,12 +122,7 @@ export async function createAvatar(input: {
 
 export async function updateAvatar(
   id: number,
-  input: Partial<{
-    name: string
-    avatarPath: string
-    voicePath: string
-    enable: boolean
-  }>
+  input: Partial<AvatarRepo>
 ) {
   const updates: string[] = []
   const values: Array<string | number> = []
@@ -171,7 +176,7 @@ export async function softDeleteAvatar(id: number) {
   )
 }
 
-function mapAvatar(row: AvatarRow) {
+function mapAvatar(row: AvatarRow): AvatarRepo {
   return {
     id: row.id,
     name: row.name,

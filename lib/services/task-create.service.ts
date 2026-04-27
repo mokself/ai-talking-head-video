@@ -19,7 +19,7 @@ export async function createTask(payload: unknown) {
     throw new ApiError(`数字人 ${avatar.name} 已禁用，不能创建任务`, 400)
   }
 
-  let script: { id: number }
+  let script: ScriptRepo
   if (input.mode === "existing") {
     const existingScript = await getScriptById(input.scriptId)
 

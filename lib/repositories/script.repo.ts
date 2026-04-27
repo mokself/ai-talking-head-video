@@ -6,6 +6,14 @@ import { dbExecute, dbQuery } from "@/lib/db/mysql"
 import { bitToBoolean, type VideoScriptRecord } from "@/lib/db/types"
 import { is } from "zod/locales"
 
+export interface ScriptRepo {
+  id: number
+  content: string
+  used: boolean
+  usedAvatarId: number | null
+  createTime: Date
+}
+
 type ScriptRow = RowDataPacket & VideoScriptRecord
 
 type ScriptCountRow = RowDataPacket & {
@@ -133,7 +141,7 @@ export async function deleteScript(id: number) {
   )
 }
 
-function mapScript(row: ScriptRow) {
+function mapScript(row: ScriptRow): ScriptRepo {
   return {
     id: row.id,
     content: row.content,
