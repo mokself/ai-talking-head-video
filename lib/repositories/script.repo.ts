@@ -4,14 +4,14 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise"
 
 import { dbExecute, dbQuery } from "@/lib/db/mysql"
 import { bitToBoolean, type VideoScriptRecord } from "@/lib/db/types"
-import { is } from "zod/locales"
 
 export interface ScriptRepo {
   id: number
   content: string
   used: boolean
   usedAvatarId: number | null
-  createTime: Date
+  avatarName: string | null
+  createTime: string
 }
 
 type ScriptRow = RowDataPacket & VideoScriptRecord
@@ -37,6 +37,46 @@ export async function listScripts({
         FROM video_script
         ${used === null ? "" : "WHERE used = ?"}
         ORDER BY id DESC
+        LIMIT ? OFFSET ?
+      `,
+      [...(used !== null ? [used] : []), pageSize, offset]
+    ),
+    dbQuery<ScriptCountRow[]>(
+      `
+        SELECT COUNT(*) AS total
+        FROM video_script
+        ${used === null ? "" : "WHERE used = ?"}
+      `,
+      [...(used !== null ? [used] : [])]
+    ),
+  ])
+
+  const total = Number(countRows[0]?.total ?? 0)
+
+  return {
+    data: rows.map(mapScript),
+    total,
+  }
+}
+
+export async function listScriptUsers({
+  used,
+  page,
+  pageSize,
+}: {
+  used: boolean | null
+  page: number
+  pageSize: number
+}) {
+  const offset = (page - 1) * pageSize
+  const [rows, countRows] = await Promise.all([
+    dbQuery<ScriptRow[]>(
+      `
+        SELECT vs.id, vs.content, vs.used, vs.used_avatar_id, a.name AS avatar_name, vs.create_time
+        FROM video_script vs
+        LEFT JOIN avatar a ON a.id = vs.used_avatar_id
+        ${used === null ? "" : "WHERE vs.used = ?"}
+        ORDER BY vs.id DESC
         LIMIT ? OFFSET ?
       `,
       [...(used !== null ? [used] : []), pageSize, offset]
@@ -147,6 +187,7 @@ function mapScript(row: ScriptRow): ScriptRepo {
     content: row.content,
     used: bitToBoolean(row.used),
     usedAvatarId: row.used_avatar_id,
+    avatarName: row.avatar_name ?? null,
     createTime: row.create_time,
   }
 }

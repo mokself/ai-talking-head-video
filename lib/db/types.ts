@@ -31,6 +31,7 @@ export type VideoScriptRecord = {
   content: string
   used: BitLike
   used_avatar_id: number | null
+  avatar_name?: string | null
   create_time: string
 }
 

@@ -88,7 +88,7 @@ async function fetcher(url: string) {
 export function ScriptsClient() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const requestUrl = `/api/scripts?page=${page}&pageSize=${pageSize}`
+  const requestUrl = `/api/scripts/detail?page=${page}&pageSize=${pageSize}`
   const { data, isLoading, mutate, isValidating } = useSWR(requestUrl, fetcher, {
     keepPreviousData: true,
   })
@@ -175,6 +175,7 @@ export function ScriptsClient() {
                   <TableRow>
                     <TableHead>ID</TableHead>
                     <TableHead>内容</TableHead>
+                    <TableHead>使用者</TableHead>
                     <TableHead>状态</TableHead>
                     <TableHead>创建时间</TableHead>
                     <TableHead className="text-right">操作</TableHead>
@@ -186,6 +187,9 @@ export function ScriptsClient() {
                       <TableCell>{script.id}</TableCell>
                       <TableCell className="max-w-130 whitespace-normal">
                         {script.content}
+                      </TableCell>
+                      <TableCell>
+                        {script.avatarName ?? (script.used ? "数字人已删除" : "-")}
                       </TableCell>
                       <TableCell>
                         <Badge variant={script.used ? "secondary" : "outline"}>

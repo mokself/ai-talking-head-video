@@ -13,6 +13,7 @@ export type ScriptItem = {
   content: string
   used: boolean
   usedAvatarId: number | null
+  avatarName: string | null
   createTime: string
 }
 
