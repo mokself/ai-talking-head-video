@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto"
 
 import { ApiError } from "@/lib/utils/api"
 
-const IMAGE_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "avatars")
-const VOICE_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "voices")
+const IMAGE_UPLOAD_DIR = process.env.AVATAR_PATH || process.cwd()
+const VOICE_UPLOAD_DIR = process.env.VOICE_PATH || process.cwd()
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
 const MAX_VOICE_SIZE = 20 * 1024 * 1024
 
@@ -14,10 +14,10 @@ const imageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp"])
 const voiceMimeTypes = new Set(["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/ogg", "audio/x-m4a"])
 const voiceExtensions = new Set([".mp3", ".wav", ".m4a", ".ogg"])
 
-export async function saveAvatarImageFile(file: File) {
+export async function saveAvatarImageFile(file: File, dirPefix = "") {
   return saveUploadedFile({
     file,
-    directory: IMAGE_UPLOAD_DIR,
+    directory: path.join(IMAGE_UPLOAD_DIR, dirPefix),
     mimeTypes: imageMimeTypes,
     extensions: imageExtensions,
     maxSize: MAX_IMAGE_SIZE,
@@ -25,10 +25,10 @@ export async function saveAvatarImageFile(file: File) {
   })
 }
 
-export async function saveAvatarVoiceFile(file: File) {
+export async function saveAvatarVoiceFile(file: File, dirPefix = "") {
   return saveUploadedFile({
     file,
-    directory: VOICE_UPLOAD_DIR,
+    directory: path.join(VOICE_UPLOAD_DIR, dirPefix),
     mimeTypes: voiceMimeTypes,
     extensions: voiceExtensions,
     maxSize: MAX_VOICE_SIZE,

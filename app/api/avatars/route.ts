@@ -43,8 +43,8 @@ export async function POST(request: Request) {
 
     const input = avatarPayloadSchema.parse({
       name,
-      avatarPath: await saveAvatarImageFile(avatarFile),
-      voicePath: await saveAvatarVoiceFile(voiceFile),
+      avatarPath: await saveAvatarImageFile(avatarFile, name),
+      voicePath: await saveAvatarVoiceFile(voiceFile, name),
       enable,
     })
     const data = await createAvatar(input)
