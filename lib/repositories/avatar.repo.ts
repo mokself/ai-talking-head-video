@@ -22,7 +22,7 @@ export interface AvatarRepo {
   voicePath: string
   enable: boolean
   deleted: boolean
-  createTime: Date
+  createTime: string
 }
 
 type AvatarRow = RowDataPacket & AvatarRecord

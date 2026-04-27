@@ -1,7 +1,7 @@
 import "server-only"
 
 import { getAvatarById } from "@/lib/repositories/avatar.repo"
-import { createScript, getScriptById } from "@/lib/repositories/script.repo"
+import { createScript, getScriptById, ScriptRepo } from "@/lib/repositories/script.repo"
 import { ApiError } from "@/lib/utils/api"
 import { createTaskPayloadSchema } from "@/lib/validations/task.schema"
 import { createRunningHubTask } from "./runninghub-task.service"
