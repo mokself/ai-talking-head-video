@@ -1,26 +1,101 @@
 "use client"
 
 import Image from "next/image"
+import { useMemo, useState } from "react"
 import useSWR from "swr"
 import { RefreshCcwIcon, VideoIcon, DownloadIcon } from "lucide-react"
 
 import type { TaskItem } from "@/lib/types"
-import { requestJson } from "@/lib/utils/request"
 import { TaskStatusBadge } from "@/components/common/task-status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-const fetcher = (url: string) => requestJson<TaskItem[]>(url)
+type TaskListResponse = {
+  data: TaskItem[]
+  pagination: {
+    page: number
+    pageSize: number
+    total: number
+    totalPages: number
+  }
+}
+
+const DEFAULT_PAGE_SIZE = 10
+const PAGE_SIZE_OPTIONS = [10, 20, 50]
+
+async function fetcher(url: string) {
+  const response = await fetch(url)
+  const payload = (await response.json().catch(() => null)) as
+    | TaskListResponse
+    | { message?: string }
+    | null
+
+  if (
+    !response.ok ||
+    !payload ||
+    !("data" in payload) ||
+    !("pagination" in payload)
+  ) {
+    throw new Error(
+      payload && "message" in payload
+        ? (payload.message ?? "请求失败")
+        : "请求失败"
+    )
+  }
+
+  return payload
+}
 
 export function TasksClient() {
-  const { data, isLoading, mutate } = useSWR("/api/tasks/poll", fetcher, {
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const requestUrl = `/api/tasks/poll?page=${page}&pageSize=${pageSize}`
+  const { data, isLoading, mutate, isValidating } = useSWR(requestUrl, fetcher, {
     refreshInterval: 8000,
+    keepPreviousData: true,
   })
 
-  const tasks = data ?? []
+  const tasks = useMemo(() => data?.data ?? [], [data])
+  const pagination = data?.pagination
+  const totalPages = pagination?.totalPages ?? 1
+
+  const refreshCurrentPage = async () => {
+    const nextData = await mutate()
+
+    if (page > 1 && nextData && nextData.data.length === 0) {
+      setPage((current) => current - 1)
+    }
+  }
+
+  const goToPreviousPage = () => {
+    setPage((current) => Math.max(current - 1, 1))
+  }
+
+  const goToNextPage = () => {
+    setPage((current) => Math.min(current + 1, totalPages))
+  }
+
+  const handlePageSizeChange = (value: string) => {
+    setPageSize(Number(value))
+    setPage(1)
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -31,7 +106,7 @@ export function TasksClient() {
               <CardTitle>任务记录</CardTitle>
               <CardDescription>进行中和已完成的任务记录</CardDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={() => void mutate()}>
+            <Button variant="outline" size="sm" onClick={() => void refreshCurrentPage()}>
               <RefreshCcwIcon data-icon="inline-start" />
               立即刷新
             </Button>
@@ -51,11 +126,77 @@ export function TasksClient() {
             </Empty>
           ) : null}
           {!isLoading && tasks.length > 0 ? (
-            <div className="grid gap-4 lg:grid-cols-4 2xl:grid-cols-5">
-              {tasks.map((task) => (
-                <TaskCard key={task.genTaskId} task={task} />
-              ))}
-            </div>
+            <>
+              <div className="grid gap-4 lg:grid-cols-4 2xl:grid-cols-5">
+                {tasks.map((task) => (
+                  <TaskCard key={task.genTaskId} task={task} />
+                ))}
+              </div>
+              <div className="flex flex-col gap-3 border-t pt-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+                  <div className="text-sm text-muted-foreground">
+                    第 {pagination?.page ?? page} / {totalPages} 页，共 {pagination?.total ?? tasks.length} 条
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span>每页</span>
+                    <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+                      <SelectTrigger size="sm" className="min-w-20">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PAGE_SIZE_OPTIONS.map((option) => (
+                          <SelectItem key={option} value={String(option)}>
+                            {option} 条
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Pagination className="mx-0 w-auto justify-end">
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          if (page <= 1 || isValidating) {
+                            return
+                          }
+
+                          goToPreviousPage()
+                        }}
+                        aria-disabled={page <= 1 || isValidating}
+                        className={
+                          page <= 1 || isValidating
+                            ? "pointer-events-none opacity-50"
+                            : undefined
+                        }
+                      />
+                    </PaginationItem>
+                    <PaginationItem>
+                      <PaginationNext
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          if (page >= totalPages || isValidating) {
+                            return
+                          }
+
+                          goToNextPage()
+                        }}
+                        aria-disabled={page >= totalPages || isValidating}
+                        className={
+                          page >= totalPages || isValidating
+                            ? "pointer-events-none opacity-50"
+                            : undefined
+                        }
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+            </>
           ) : null}
         </CardContent>
       </Card>
