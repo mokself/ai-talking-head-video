@@ -47,7 +47,7 @@ function createDraft(): ItemDraft {
 }
 
 export function CreateTaskForm() {
-  const { data: scriptsData, isLoading: scriptsLoading } = useSWR("/api/scripts?used=false", scriptFetcher)
+  const { data: scriptsData, isLoading: scriptsLoading, mutate: mutateScripts } = useSWR("/api/scripts?used=false", scriptFetcher)
   const [item, setItem] = useState<ItemDraft>(createDraft())
   const [submitting, setSubmitting] = useState(false)
 
@@ -80,6 +80,7 @@ export function CreateTaskForm() {
       })
 
       toast.success("任务创建成功")
+      mutateScripts()
       reset()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "创建任务失败")
@@ -92,16 +93,16 @@ export function CreateTaskForm() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <Card size="sm">
         <CardHeader className="border-b">
           <CardTitle>创建视频生成任务</CardTitle>
-          <CardDescription>为单个数字人选择或创建文案后创建视频生成任务</CardDescription>
+          <CardDescription>为数字人选择或输入文案后创建视频生成任务</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {loading ? <CreateTaskSkeleton /> : null}
           {!loading ? (
-            <Card>
-              <CardContent className="grid gap-4 pt-6 md:grid-cols-3">
+            <Card size="sm">
+              <CardContent className="grid gap-4 md:grid-cols-3">
                 <div className="flex flex-col col-span-1 gap-2">
                   <Label htmlFor="avatar">数字人</Label>
                   <AvatarPickerField
@@ -168,7 +169,7 @@ export function CreateTaskForm() {
                             <SelectLabel>未使用文案</SelectLabel>
                             {unusedScripts.map((script) => (
                               <SelectItem key={script.id} value={String(script.id)}>
-                                #{script.id} {script.content.slice(0, 40)}
+                                #{script.id} {script.content.length > 50 ? script.content.slice(0, 50) + "..." : script.content}
                               </SelectItem>
                             ))}
                           </SelectGroup>
@@ -183,6 +184,7 @@ export function CreateTaskForm() {
                       <Label htmlFor="content">文案内容</Label>
                       <Textarea
                         id="content"
+                        className="h-120"
                         rows={6}
                         value={item.content}
                         onChange={(event) => {

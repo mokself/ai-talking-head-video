@@ -27,6 +27,10 @@ export async function createTask(payload: unknown) {
       throw new ApiError(`文案 ${input.scriptId} 不存在`, 404)
     }
 
+    if (existingScript.used) {
+      throw new ApiError(`文案 ${input.scriptId} 已被使用，不能创建任务`, 400)
+    }
+
     script = existingScript
   } else {
     const createdScript = await createScript(input.content)

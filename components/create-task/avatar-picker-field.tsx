@@ -127,22 +127,21 @@ export function AvatarPickerField({ id, value, onChange }: AvatarPickerFieldProp
         <ChevronDownIcon />
       </Button>
       {displayedAvatar ? (
-        <div className="overflow-hidden rounded-xl border bg-muted/20">
-          <div className="aspect-square max-h-64 overflow-hidden border-b bg-muted/30">
+        <div className="w-fit overflow-hidden rounded-xl border bg-muted/20">
+          <div className="aspect-square overflow-hidden border-b bg-muted/30">
             <Image
               src={getAvatarImageUrl(displayedAvatar)}
               alt={displayedAvatar.name}
               width={320}
               height={320}
               unoptimized
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
             />
           </div>
-          <div className="px-3 py-2 text-sm font-medium">{displayedAvatar.name}</div>
         </div>
       ) : null}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl!">
           <DialogHeader>
             <DialogTitle>选择数字人</DialogTitle>
             <DialogDescription>从启用的数字人中选择一个用于当前任务项。</DialogDescription>
@@ -166,7 +165,7 @@ export function AvatarPickerField({ id, value, onChange }: AvatarPickerFieldProp
             ) : null}
             {!isLoading && !error && avatars.length > 0 ? (
               <>
-                <div className="grid max-h-[60vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+                <div className="grid max-h-[70vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-4">
                   {avatars.map((avatar) => {
                     const selected = String(avatar.id) === value
 
@@ -180,7 +179,7 @@ export function AvatarPickerField({ id, value, onChange }: AvatarPickerFieldProp
                         )}
                         onClick={() => handleSelect(String(avatar.id))}
                       >
-                        <div className="aspect-video overflow-hidden border-b bg-muted/30">
+                        <div className="h-68 overflow-hidden border-b bg-muted/30">
                           <Image
                             src={getAvatarImageUrl(avatar)}
                             alt={avatar.name}
