@@ -1,7 +1,7 @@
 import "server-only"
 
-import fs from "fs/promises"
-import path from "path"
+import fs from "node:fs/promises"
+import path from "node:path"
 import type { PoolConnection } from "mysql2/promise"
 
 import { withTransaction } from "@/lib/db/mysql"
@@ -36,7 +36,7 @@ export async function createRunningHubTask(avatar: AvatarRepo, script: ScriptRep
     apiKey: process.env.API_KEY,
     workflowId: process.env.WORKFLOW_ID,
     nodeInfoList,
-    instanceType: "plus",
+    // instanceType: "plus",
   })
 
   const taskId = await withTransaction(async (connection: PoolConnection) => {
