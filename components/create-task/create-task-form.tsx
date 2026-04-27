@@ -2,15 +2,14 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import { PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
-import type { AvatarItem, ScriptItem } from "@/lib/types"
 import { requestJson } from "@/lib/utils/request"
+import type { ScriptItem } from "@/lib/types"
+import { AvatarPickerField } from "@/components/create-task/avatar-picker-field"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -24,7 +23,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 
-const avatarFetcher = (url: string) => requestJson<AvatarItem[]>(url)
 const scriptFetcher = (url: string) => requestJson<ScriptItem[]>(url)
 
 type ExistingItemDraft = {
@@ -45,22 +43,21 @@ type DirectItemDraft = {
 
 type ItemDraft = ExistingItemDraft | DirectItemDraft
 
-function createExistingDraft(): ExistingItemDraft {
+function createExistingDraft(): ItemDraft {
   return {
     key: crypto.randomUUID(),
     avatarId: "",
+    taskId: "",
     mode: "direct",
-    scriptId: "",
+    content: "",
   }
 }
 
 export function CreateTaskForm() {
-  const { data: avatarsData, isLoading: avatarsLoading } = useSWR("/api/avatars", avatarFetcher)
   const { data: scriptsData, isLoading: scriptsLoading } = useSWR("/api/scripts?used=false", scriptFetcher)
   const [items, setItems] = useState<ItemDraft[]>([createExistingDraft()])
   const [submitting, setSubmitting] = useState(false)
 
-  const avatars = useMemo(() => (avatarsData ?? []).filter((avatar) => avatar.enable), [avatarsData])
   const unusedScripts = useMemo(() => scriptsData ?? [], [scriptsData])
 
   const updateItem = (key: string, updater: (item: ItemDraft) => ItemDraft) => {
@@ -121,7 +118,7 @@ export function CreateTaskForm() {
     }
   }
 
-  const loading = avatarsLoading || scriptsLoading
+  const loading = scriptsLoading
 
   return (
     <div className="flex flex-col gap-6">
@@ -132,18 +129,7 @@ export function CreateTaskForm() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {loading ? <CreateTaskSkeleton /> : null}
-          {!loading && avatars.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Loader2Icon />
-                </EmptyMedia>
-                <EmptyTitle>没有可用数字人</EmptyTitle>
-                <EmptyDescription>请先在数字人管理中新增并启用至少一个数字人。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : null}
-          {!loading && avatars.length > 0 ? (
+          {!loading ? (
             <>
               {items.map((item, index) => (
                 <Card key={item.key}>
@@ -164,32 +150,19 @@ export function CreateTaskForm() {
                       </Button>
                     </div>
                   </CardHeader>
-                  <CardContent className="grid gap-4 md:grid-cols-2">
-                    <div className="flex flex-col gap-2">
+                  <CardContent className="grid gap-4 md:grid-cols-3">
+                    <div className="flex flex-col col-span-1 gap-2">
                       <Label htmlFor={`avatar-${item.key}`}>数字人</Label>
-                      <Select
+                      <AvatarPickerField
+                        id={`avatar-${item.key}`}
                         value={item.avatarId}
-                        onValueChange={(value) => {
+                        onChange={(value) => {
                           updateItem(item.key, (current) => ({ ...current, avatarId: value }))
                         }}
-                      >
-                        <SelectTrigger id={`avatar-${item.key}`} className="w-full">
-                          <SelectValue placeholder="选择数字人" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectLabel>可用数字人</SelectLabel>
-                            {avatars.map((avatar) => (
-                              <SelectItem key={avatar.id} value={String(avatar.id)}>
-                                {avatar.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                      />
                     </div>
-                    <div className="flex flex-col gap-2">
-                      <div className="flex flex-col gap-2 md:col-span-2">
+                    <div className="flex flex-col col-span-2 gap-2">
+                      <div className="flex flex-col gap-2">
                         <Label htmlFor={`mode-${item.key}`}>文案来源</Label>
                         <Select
                           value={item.mode}

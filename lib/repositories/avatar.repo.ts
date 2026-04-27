@@ -24,28 +24,40 @@ type AvatarCountRow = RowDataPacket & {
 export async function listAvatars({
   page,
   pageSize,
+  enable,
 }: {
   page: number
   pageSize: number
+  enable?: boolean
 }) {
   const offset = (page - 1) * pageSize
+  const filters = ["COALESCE(deleted, b'0') = b'0'"]
+  const values: Array<number> = []
+
+  if (enable !== undefined) {
+    filters.push("enable = ?")
+    values.push(enable ? 1 : 0)
+  }
+
+  const whereClause = filters.join(" AND ")
   const [rows, countRows] = await Promise.all([
     dbQuery<AvatarRow[]>(
       `
         SELECT ${avatarBaseFields}
         FROM avatar
-        WHERE COALESCE(deleted, b'0') = b'0'
+        WHERE ${whereClause}
         ORDER BY id DESC
         LIMIT ? OFFSET ?
       `,
-      [pageSize, offset]
+      [...values, pageSize, offset]
     ),
     dbQuery<AvatarCountRow[]>(
       `
         SELECT COUNT(*) AS total
         FROM avatar
-        WHERE COALESCE(deleted, b'0') = b'0'
-      `
+        WHERE ${whereClause}
+      `,
+      values
     ),
   ])
 

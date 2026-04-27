@@ -14,7 +14,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const page = getPositiveInteger(searchParams.get("page"), DEFAULT_PAGE)
     const pageSize = getPageSize(searchParams.get("pageSize"))
-    const { data, total } = await listAvatars({ page, pageSize })
+    const enable = getOptionalBooleanField(searchParams.get("enable"))
+    const { data, total } = await listAvatars({ page, pageSize, enable })
     const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
     return NextResponse.json({
@@ -96,6 +97,22 @@ function getRequiredFileField(formData: FormData, key: string, message: string) 
   }
 
   return value
+}
+
+function getOptionalBooleanField(value: string | null) {
+  if (value === null) {
+    return undefined
+  }
+
+  if (value === "true") {
+    return true
+  }
+
+  if (value === "false") {
+    return false
+  }
+
+  throw new ApiError("启用状态不正确")
 }
 
 function getBooleanField(formData: FormData, key: string) {
