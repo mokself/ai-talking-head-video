@@ -12,6 +12,4 @@ export const directScriptTaskSchema = z.object({
   content: z.string().trim().min(1, "直填文案不能为空").max(20000, "直填文案不能超过 20000 个字符"),
 })
 
-export const createTasksPayloadSchema = z.object({
-  items: z.array(z.discriminatedUnion("mode", [existingScriptTaskSchema, directScriptTaskSchema])).min(1, "至少创建一个任务"),
-})
+export const createTaskPayloadSchema = z.discriminatedUnion("mode", [existingScriptTaskSchema, directScriptTaskSchema])
