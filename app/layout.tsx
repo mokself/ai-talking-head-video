@@ -25,6 +25,9 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn("antialiased", fontMono.variable, "font-sans", inter.variable)}
     >
+      <head>
+        <title>数字人视频后台</title>
+      </head>
       <body>
         <ThemeProvider>
           <TooltipProvider>
