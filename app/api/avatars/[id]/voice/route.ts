@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { getErrorMessage } from "@/lib/utils/api"
 import { createLocalMediaResponse } from "@/lib/utils/media"
 import { avatarIdSchema } from "@/lib/validations/avatar.schema"
+import logger from "@/lib/utils/logger"
 
 export async function GET(
   request: Request,
@@ -19,7 +20,7 @@ export async function GET(
 
     return createLocalMediaResponse(request, avatar.voicePath)
   } catch (error) {
-    console.error("GET /api/avatars/[id]/voice error:", error)
+    logger.error("GET /api/avatars/[id]/voice error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

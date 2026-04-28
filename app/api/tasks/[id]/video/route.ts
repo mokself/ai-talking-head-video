@@ -4,6 +4,7 @@ import { z } from "zod"
 import { getRunninghubTaskById } from "@/lib/repositories/runninghub.repo"
 import { getErrorMessage } from "@/lib/utils/api"
 import { createLocalMediaResponse } from "@/lib/utils/media"
+import logger from "@/lib/utils/logger"
 
 const paramsSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -23,7 +24,7 @@ export async function GET(
 
     return createLocalMediaResponse(request, task.outputPath)
   } catch (error) {
-    console.error("GET /api/tasks/[id]/video error:", error)
+    logger.error("GET /api/tasks/[id]/video error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

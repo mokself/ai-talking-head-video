@@ -2,6 +2,7 @@ import "server-only"
 
 import { listNotCompleted, listNotCreated, updateRunninghubTask, RunninghubTaskRepo } from "@/lib/repositories/runninghub.repo"
 import { downloadFile } from "@/lib/utils/download-file"
+import logger from "../utils/logger"
 
 declare global {
   var __backgroundWorkerStarted: boolean | undefined
@@ -148,9 +149,9 @@ function sleep(ms: number) {
 }
 
 function log(...args: unknown[]) {
-  console.log("[background-worker]", ...args)
+  logger.log("[background-worker]", ...args)
 }
 
 function logError(...args: unknown[]) {
-  console.error("[background-worker]", ...args)
+  logger.error("[background-worker]", ...args)
 }

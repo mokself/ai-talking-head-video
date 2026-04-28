@@ -4,6 +4,7 @@ import { getAvatarById, softDeleteAvatar, updateAvatar } from "@/lib/repositorie
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
 import { saveAvatarImageFile, saveAvatarVoiceFile } from "@/lib/utils/avatar-upload"
 import { avatarIdSchema, avatarUpdateSchema } from "@/lib/validations/avatar.schema"
+import logger from "@/lib/utils/logger"
 
 export async function PATCH(
   request: Request,
@@ -32,7 +33,7 @@ export async function PATCH(
     const data = await updateAvatar(params.id, input)
     return NextResponse.json({ data, message: "数字人更新成功" })
   } catch (error) {
-    console.error("PATCH /api/avatars/[id] error:", error)
+    logger.error("PATCH /api/avatars/[id] error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }
@@ -54,7 +55,7 @@ export async function DELETE(
 
     return NextResponse.json({ message: "数字人删除成功" })
   } catch (error) {
-    console.error("DELETE /api/avatars/[id] error:", error)
+    logger.error("DELETE /api/avatars/[id] error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

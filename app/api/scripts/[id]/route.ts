@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { deleteScript, getScriptById } from "@/lib/repositories/script.repo"
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
 import { scriptIdSchema } from "@/lib/validations/script.schema"
+import logger from "@/lib/utils/logger"
 
 export async function DELETE(
   _request: Request,
@@ -24,7 +25,7 @@ export async function DELETE(
 
     return NextResponse.json({ message: "文案删除成功" })
   } catch (error) {
-    console.error("DELETE /api/scripts/[id] error:", error)
+    logger.error("DELETE /api/scripts/[id] error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

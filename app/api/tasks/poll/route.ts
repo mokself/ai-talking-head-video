@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { getTaskList } from "@/lib/services/task-query.service"
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
+import logger from "@/lib/utils/logger"
 
 const DEFAULT_PAGE = 1
 const DEFAULT_PAGE_SIZE = 10
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
-    console.error("GET /api/tasks/poll error:", error)
+    logger.error("GET /api/tasks/poll error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

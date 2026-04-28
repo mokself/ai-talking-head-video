@@ -3,6 +3,7 @@ import { createLocalMediaResponse } from "@/lib/utils/media"
 import { getErrorMessage } from "@/lib/utils/api"
 import { avatarIdSchema } from "@/lib/validations/avatar.schema"
 import { NextResponse } from "next/server"
+import logger from "@/lib/utils/logger"
 
 export async function GET(
   request: Request,
@@ -18,7 +19,7 @@ export async function GET(
 
     return createLocalMediaResponse(request, avatar.avatarPath)
   } catch (error) {
-    console.error("GET /api/avatars/[id]/image error:", error)
+    logger.error("GET /api/avatars/[id]/image error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

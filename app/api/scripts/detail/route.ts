@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { listScriptUsers } from "@/lib/repositories/script.repo"
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
+import logger from "@/lib/utils/logger"
 
 const DEFAULT_PAGE = 1
 const DEFAULT_PAGE_SIZE = 10
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
-    console.error("GET /api/scripts/detail error:", error)
+    logger.error("GET /api/scripts/detail error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

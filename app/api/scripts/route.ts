@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { createScript, listScripts } from "@/lib/repositories/script.repo"
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
 import { scriptPayloadSchema } from "@/lib/validations/script.schema"
+import logger from "@/lib/utils/logger"
 
 const DEFAULT_PAGE = 1
 const DEFAULT_PAGE_SIZE = 10
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
-    console.error("GET /api/scripts error:", error)
+    logger.error("GET /api/scripts error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ data, message: "文案创建成功" }, { status: 201 })
   } catch (error) {
-    console.error("POST /api/scripts error:", error)
+    logger.error("POST /api/scripts error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

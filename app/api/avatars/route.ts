@@ -4,6 +4,7 @@ import { createAvatar, listAvatars } from "@/lib/repositories/avatar.repo"
 import { avatarPayloadSchema } from "@/lib/validations/avatar.schema"
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
 import { saveAvatarImageFile, saveAvatarVoiceFile } from "@/lib/utils/avatar-upload"
+import logger from "@/lib/utils/logger"
 
 const DEFAULT_PAGE = 1
 const DEFAULT_PAGE_SIZE = 10
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
-    console.error("GET /api/avatars error:", error)
+    logger.error("GET /api/avatars error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ data, message: "数字人创建成功" }, { status: 201 })
   } catch (error) {
-    console.error("POST /api/avatars error:", error)
+    logger.error("POST /api/avatars error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }
