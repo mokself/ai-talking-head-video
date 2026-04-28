@@ -1,6 +1,6 @@
 import "server-only"
 
-import { listNotCompleted, listNotCreated, updateRunninghubTask } from "@/lib/repositories/runninghub.repo"
+import { listNotCompleted, listNotCreated, updateRunninghubTask, RunninghubTaskRepo } from "@/lib/repositories/runninghub.repo"
 import { downloadFile } from "@/lib/utils/download-file"
 
 declare global {
@@ -45,7 +45,7 @@ async function execute() {
         taskId: task.taskId,
       }
 
-      let result: unknown
+      let result: { errorCode?: number, errorMessage?: string, status?: string, results?: { nodeId: string, url: string, outputType: string }[] } = {}
       try {
         const response = await fetch("https://www.runninghub.cn/openapi/v2/query", {
           method: "POST",
@@ -69,7 +69,7 @@ async function execute() {
 
       // 下载生成视频到本地
       let savePath: string | null = null
-      if (result.status === "SUCCESS") {
+      if (result.status === "SUCCESS" && result.results) {
         for (const output of result.results) {
           if (output.nodeId === "131") {
             const today = new Date().toISOString().split("T")[0]
@@ -87,7 +87,7 @@ async function execute() {
       // 任务状态变化
       if (task.status !== result.status) {
         const complete = result.status === "SUCCESS" || result.status === "FAILED"
-        const updateData = {
+        const updateData: Partial<RunninghubTaskRepo> = {
           status: result.status,
           complete: complete
         }

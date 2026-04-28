@@ -50,8 +50,8 @@ export type RunninghubTaskRecord = {
   client_id: string | null
   status: string
   prompt_tips: string | null
-  request_body: unknown
-  result_body: unknown
+  request_body: string | null
+  result_body: string | null
   complete: BitLike
   output_path: string | null
   create_time: string

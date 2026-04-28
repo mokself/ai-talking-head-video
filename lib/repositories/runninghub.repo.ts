@@ -6,6 +6,7 @@ import { dbExecute, dbQuery } from "@/lib/db/mysql"
 import { bitToBoolean, type RunninghubTaskRecord } from "@/lib/db/types"
 
 export interface RunninghubTaskRepo {
+  id: number
   taskId?: number | null
   workflowId?: string
   clientId?: string | null
@@ -151,7 +152,7 @@ export async function updateRunninghubTask(
   return getRunninghubTaskById(id)
 }
 
-function mapTask(row: RunninghubRow): RunninghubTask {
+function mapTask(row: RunninghubRow): RunninghubTaskRepo {
   return {
     id: row.id,
     taskId: row.task_id,
