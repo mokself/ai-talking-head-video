@@ -19,6 +19,7 @@ export async function GET(
 
     return createLocalMediaResponse(request, avatar.voicePath)
   } catch (error) {
+    console.error("GET /api/avatars/[id]/voice error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

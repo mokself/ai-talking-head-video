@@ -18,6 +18,7 @@ export async function GET(
 
     return NextResponse.json({ data: { coverUrl } })
   } catch (error) {
+    console.error("GET /api/tasks/[id]/cover error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

@@ -24,6 +24,7 @@ export async function DELETE(
 
     return NextResponse.json({ message: "文案删除成功" })
   } catch (error) {
+    console.error("DELETE /api/scripts/[id] error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

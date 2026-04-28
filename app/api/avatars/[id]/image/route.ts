@@ -18,6 +18,7 @@ export async function GET(
 
     return createLocalMediaResponse(request, avatar.avatarPath)
   } catch (error) {
+    console.error("GET /api/avatars/[id]/image error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

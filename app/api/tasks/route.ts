@@ -26,6 +26,7 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
+    console.error("GET /api/tasks error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ data, message: "任务创建成功" }, { status: 201 })
   } catch (error) {
+    console.error("POST /api/tasks error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

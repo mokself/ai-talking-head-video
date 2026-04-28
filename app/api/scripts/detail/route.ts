@@ -26,6 +26,7 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
+    console.error("GET /api/scripts/detail error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }

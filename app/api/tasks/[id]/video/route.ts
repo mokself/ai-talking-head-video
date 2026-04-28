@@ -23,6 +23,7 @@ export async function GET(
 
     return createLocalMediaResponse(request, task.outputPath)
   } catch (error) {
+    console.error("GET /api/tasks/[id]/video error:", error)
     const { status, message } = getErrorMessage(error)
     return NextResponse.json({ message }, { status })
   }
