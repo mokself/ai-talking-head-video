@@ -1,5 +1,6 @@
 import "server-only"
 
+import fs from "node:fs/promises"
 import { listNotCompleted, listNotCreated, updateRunninghubTask, RunninghubTaskRepo } from "@/lib/repositories/runninghub.repo"
 import { downloadFile } from "@/lib/utils/download-file"
 import logger from "../utils/logger"
@@ -75,6 +76,7 @@ async function execute() {
           if (output.nodeId === "131") {
             const today = new Date().toISOString().split("T")[0]
             savePath = `${process.env.OUTPUT_PATH}/${today}/${task.id}.${output.outputType}`
+            await fs.mkdir(`${process.env.OUTPUT_PATH}/${today}`, { recursive: true })
             await downloadFile(output.url, savePath)
             log(`任务[${task.id}]视频已保存到：[${savePath}]`)
             break
