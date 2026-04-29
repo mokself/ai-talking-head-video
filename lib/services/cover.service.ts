@@ -9,16 +9,9 @@ import { spawn } from "node:child_process"
 import { getRunninghubTaskById } from "@/lib/repositories/runninghub.repo"
 import { ApiError } from "@/lib/utils/api"
 
-const coversDir = path.join(process.cwd(), "public", "generated-covers")
-const runningJobs = new Map<string, Promise<string>>()
-
 function buildCoverFilename(taskId: number, outputPath: string) {
   const digest = crypto.createHash("sha1").update(outputPath).digest("hex").slice(0, 12)
   return `${taskId}-${digest}.jpg`
-}
-
-async function ensureDir() {
-  await fs.mkdir(coversDir, { recursive: true })
 }
 
 async function fileExists(filePath: string) {
@@ -61,7 +54,7 @@ async function runFfmpeg(inputPath: string, outputPath: string) {
   })
 }
 
-export async function getTaskCoverUrl(id: number) {
+export async function getTaskCoverPath(id: number) {
   const task = await getRunninghubTaskById(id)
 
   if (!task) {
@@ -72,32 +65,15 @@ export async function getTaskCoverUrl(id: number) {
     throw new ApiError("任务尚未生成视频封面", 400)
   }
 
-  await ensureDir()
-
+  const coversDir = path.dirname(task.outputPath)
   const filename = buildCoverFilename(id, task.outputPath)
   const localPath = path.join(coversDir, filename)
-  const publicPath = `/generated-covers/${filename}`
 
   if (await fileExists(localPath)) {
-    return publicPath
+    return localPath
   }
 
-  const cacheKey = `${id}:${task.outputPath}`
-  const existingJob = runningJobs.get(cacheKey)
+  await runFfmpeg(task.outputPath, localPath)
 
-  if (existingJob) {
-    await existingJob
-    return publicPath
-  }
-
-  const job = runFfmpeg(task.outputPath, localPath)
-    .then(() => publicPath)
-    .finally(() => {
-      runningJobs.delete(cacheKey)
-    })
-
-  runningJobs.set(cacheKey, job)
-  await job
-
-  return publicPath
+  return localPath
 }

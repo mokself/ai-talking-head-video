@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
 
-import { getTaskCoverUrl } from "@/lib/services/cover.service"
+import { getTaskCoverPath } from "@/lib/services/cover.service"
 import { getErrorMessage } from "@/lib/utils/api"
 import { z } from "zod"
+import { promises as fs } from "node:fs"
 import logger from "@/lib/utils/logger"
 
 const paramsSchema = z.object({
@@ -15,9 +16,16 @@ export async function GET(
 ) {
   try {
     const params = paramsSchema.parse(await context.params)
-    const coverUrl = await getTaskCoverUrl(params.id)
+    const coverPath = await getTaskCoverPath(params.id)
 
-    return NextResponse.json({ data: { coverUrl } })
+    const fileBuffer = await fs.readFile(coverPath)
+
+    return new NextResponse(fileBuffer, {
+      headers: {
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "public, max-age=86400",
+      },
+    })
   } catch (error) {
     logger.error("GET /api/tasks/[id]/cover error:", error)
     const { status, message } = getErrorMessage(error)
