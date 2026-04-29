@@ -1,7 +1,6 @@
-import { createReadStream } from "node:fs"
+import { createReadStream, type ReadStream } from "node:fs"
 import { access, stat } from "node:fs/promises"
 import path from "node:path"
-import { Readable } from "node:stream"
 
 import { ApiError } from "@/lib/utils/api"
 
@@ -22,6 +21,34 @@ const MIME_TYPES: Record<string, string> = {
 
 function getMimeType(filePath: string) {
   return MIME_TYPES[path.extname(filePath).toLowerCase()] ?? "application/octet-stream"
+}
+
+function toWebStream(nodeStream: ReadStream): ReadableStream {
+  return new ReadableStream({
+    start(controller) {
+      nodeStream.on("data", (chunk: Buffer) => {
+        try {
+          controller.enqueue(chunk)
+        } catch {
+          nodeStream.destroy()
+        }
+      })
+      nodeStream.on("end", () => {
+        try {
+          controller.close()
+        } catch {}
+      })
+      nodeStream.on("error", (err) => {
+        try {
+          controller.error(err)
+        } catch {}
+        nodeStream.destroy()
+      })
+    },
+    cancel() {
+      nodeStream.destroy()
+    },
+  })
 }
 
 function parseRangeHeader(rangeHeader: string, fileSize: number) {
@@ -88,7 +115,8 @@ export async function createLocalMediaResponse(request: Request, filePath: strin
     }
 
     const stream = createReadStream(filePath, { start: range.start, end: range.end })
-    return new Response(Readable.toWeb(stream) as ReadableStream, {
+    const webStream = toWebStream(stream)
+    return new Response(webStream, {
       status: 206,
       headers: {
         "Accept-Ranges": "bytes",
@@ -101,7 +129,8 @@ export async function createLocalMediaResponse(request: Request, filePath: strin
   }
 
   const stream = createReadStream(filePath)
-  return new Response(Readable.toWeb(stream) as ReadableStream, {
+  const webStream = toWebStream(stream)
+  return new Response(webStream, {
     headers: {
       "Accept-Ranges": "bytes",
       "Cache-Control": "private, max-age=60",
