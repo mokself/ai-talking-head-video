@@ -1,14 +1,16 @@
 import "server-only"
 
 import fs from "node:fs/promises"
+import https from "node:https"
 import path from "node:path"
 import type { PoolConnection } from "mysql2/promise"
 
 import { withTransaction } from "@/lib/db/mysql"
-import { insertRunninghubTask } from "@/lib/repositories/runninghub.repo"
+import { getRunninghubTaskById, insertRunninghubTask, RunninghubTaskRepo } from "@/lib/repositories/runninghub.repo"
 import { markScriptAsUsed, ScriptRepo } from "@/lib/repositories/script.repo"
 import { AvatarRepo } from "@/lib/repositories/avatar.repo"
 import { createGenTask } from "@/lib/repositories/task.repo"
+import { downloadFile } from "../utils/download-file"
 
 export async function createRunningHubTask(avatar: AvatarRepo, script: ScriptRepo) {
   const avatarUrl = await uploadFile(avatar.avatarPath)
@@ -82,4 +84,69 @@ async function uploadFile(filePath: string) {
   }
 
   return result.data.download_url
+}
+
+export async function getRunninghubTaskOutputSRTString(rhTask: RunninghubTaskRepo) {
+  const timestampWords = await getRunninghubTaskTimestampWords(rhTask)
+
+  // 解析时间戳和文本，生成 SRT 字幕内容
+  const lines = timestampWords.trim().split("\n").filter(Boolean)
+  let srtContent = ""
+  let index = 1
+  for (const line of lines) {
+    // 提取时间 (start, end)
+    const timeMatch = line.match(/\(([\d.]+),\s*([\d.]+)\)/);
+    if (!timeMatch) continue;
+
+    const start = parseFloat(timeMatch[1]);
+    const end = parseFloat(timeMatch[2]);
+    const text = line.replace(/\([\d.,\s]+\)/, '').trim();
+
+    // 拼接 SRT
+    srtContent += `${index}\n`;
+    srtContent += `${formatTime(start)} --> ${formatTime(end)}\n`;
+    srtContent += `${text}\n\n`;
+    index++;
+  }
+  return srtContent
+}
+
+async function getRunninghubTaskTimestampWords(rhTask: RunninghubTaskRepo) {
+  if (rhTask.status !== "SUCCESS" || !rhTask.resultBody) {
+    throw new Error(`RunningHub 任务未完成或结果为空，ID: ${rhTask.id}`)
+  }
+  const result = JSON.parse(rhTask.resultBody)
+  if (!result.results || !Array.isArray(result.results)) {
+    throw new Error(`RunningHub 任务结果格式不正确，ID: ${rhTask.id}`)
+  }
+
+  for (const output of result.results) {
+    if (output.nodeId === "240") {
+      return await new Promise<string>((resolve, reject) => {
+        https.get(output.url, (res) => {
+          let content = ""
+          res.on("data", (chunk) => {
+            content += chunk
+          })
+          res.on("end", () => {
+            resolve(content)
+          })
+        }).on("error", (err) => {
+          reject(err)
+        })
+      })
+    }
+  }
+  throw new Error(`RunningHub 任务结果中未找到输出，ID: ${rhTask.id}`)
+}
+
+// 秒数 → SRT 时间格式 00:00:00,000
+function formatTime(sec: number) {
+  const ms = Math.floor((sec % 1) * 1000);
+  const s = Math.floor(sec);
+  const h = String(Math.floor(s / 3600)).padStart(2, '0');
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const sSec = String(s % 60).padStart(2, '0');
+  const mSec = String(ms).padStart(3, '0');
+  return `${h}:${m}:${sSec},${mSec}`;
 }
