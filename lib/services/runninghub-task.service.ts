@@ -115,7 +115,7 @@ async function getRunninghubTaskTimestampWords(rhTask: RunninghubTaskRepo) {
   if (rhTask.status !== "SUCCESS" || !rhTask.resultBody) {
     throw new Error(`RunningHub 任务未完成或结果为空，ID: ${rhTask.id}`)
   }
-  const result = JSON.parse(rhTask.resultBody)
+  const result = rhTask.resultBody as { results?: Array<{ nodeId: string, url: string }> }
   if (!result.results || !Array.isArray(result.results)) {
     throw new Error(`RunningHub 任务结果格式不正确，ID: ${rhTask.id}`)
   }
@@ -149,4 +149,24 @@ function formatTime(sec: number) {
   const sSec = String(s % 60).padStart(2, '0');
   const mSec = String(ms).padStart(3, '0');
   return `${h}:${m}:${sSec},${mSec}`;
+}
+
+export async function cancelRunninghubTask(taskId: string) {
+  const headers = {
+    Host: "www.runninghub.cn",
+    Authorization: `Bearer ${process.env.API_KEY}`,
+  }
+  const requestBody = {
+    apiKey: process.env.API_KEY,
+    taskId,
+  }
+  const response = await fetch("https://www.runninghub.cn/task/openapi/cancel", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(requestBody),
+  })
+  const result = await response.json()
+  if (result.code !== 0) {
+    throw new Error(`取消任务失败: ${result.message}`)
+  }
 }

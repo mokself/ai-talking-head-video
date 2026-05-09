@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { RefreshCcwIcon, VideoIcon, DownloadIcon } from "lucide-react"
+import { RefreshCcwIcon, VideoIcon, DownloadIcon, MoreVerticalIcon, XIcon, CaptionsIcon } from "lucide-react"
 
 import type { TaskItem } from "@/lib/types"
 import { TaskStatusBadge } from "@/components/common/task-status-badge"
@@ -24,6 +24,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
@@ -129,7 +135,7 @@ export function TasksClient() {
             <>
               <div className="grid gap-4 lg:grid-cols-4 2xl:grid-cols-5">
                 {tasks.map((task) => (
-                  <TaskCard key={task.genTaskId} task={task} />
+                  <TaskCard key={task.genTaskId} task={task} onRefresh={() => void mutate()} />
                 ))}
               </div>
               <div className="flex flex-col gap-3 border-t pt-4 lg:flex-row lg:items-center lg:justify-between">
@@ -204,7 +210,36 @@ export function TasksClient() {
   )
 }
 
-function TaskCard({ task }: { task: TaskItem }) {
+function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }) {
+  const cancelable = task.status === "CREATE" || task.status === "QUEUED" || task.status === "RUNNING"
+  const canDownload = task.status === "SUCCESS" && Boolean(task.outputPath) && Boolean(task.runninghubId)
+  const canPackaging = task.status === "SUCCESS" && Boolean(task.outputPath) && Boolean(task.runninghubId)
+  const dropdownMenuShow = cancelable || canDownload || canPackaging
+
+  const [cancelling, setCancelling] = useState(false)
+  const handleCancel = async () => {
+    if (cancelling || !task.runninghubId) return
+    setCancelling(true)
+    try {
+      await fetch(`/api/tasks/${task.runninghubId}/cancel`, { method: "POST" })
+      onRefresh()
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  const [packaging, setPackaging] = useState(false)
+  const handlePackaging = async () => {
+    if (packaging || !task.runninghubId) return
+    setPackaging(true)
+    try {
+      await fetch(`/api/tasks/${task.runninghubId}/packaging`, { method: "POST" })
+      onRefresh()
+    } finally {
+      setPackaging(false)
+    }
+  }
+
   return (
     <Card size="sm" className="overflow-hidden">
       <CardHeader className="border-b">
@@ -213,16 +248,37 @@ function TaskCard({ task }: { task: TaskItem }) {
             <CardTitle className="text-base">任务 #{task.genTaskId} {task.avatarName ?? "数字人已删除"}</CardTitle>
             <CardDescription>{new Date(task.createTime).toLocaleString()}</CardDescription>
           </div>
-          <div className="flex items-center flex-col gap-2">
+          <div className="flex items-center gap-2">
             <TaskStatusBadge status={task.status} />
-            {task.status === "SUCCESS" && task.outputPath && task.runninghubId ? (
-              <Button asChild size="xs" variant="secondary" className="rounded-full">
-                <a href={`/api/tasks/${task.runninghubId}/video`} download={`${task.avatarName ?? "video"}-${task.genTaskId}.mp4`}>
-                  <DownloadIcon />
-                  下载
-                </a>
-              </Button>
-            ) : null}
+            {dropdownMenuShow && <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-8">
+                  <MoreVerticalIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {cancelable ? (
+                  <DropdownMenuItem variant="destructive" disabled={cancelling} onSelect={() => void handleCancel()}>
+                    <XIcon />
+                    {cancelling ? "取消中..." : "取消"}
+                  </DropdownMenuItem>
+                ) : null}
+                {canPackaging ? (
+                  <DropdownMenuItem disabled={packaging} onSelect={() => void handlePackaging()}>
+                    <CaptionsIcon />
+                    {packaging ? "包装中..." : "包装"}
+                  </DropdownMenuItem>
+                ) : null}
+                {canDownload ? (
+                  <DropdownMenuItem asChild>
+                    <a href={`/api/tasks/${task.runninghubId}/video`} download={`${task.avatarName ?? "video"}-${task.genTaskId}.mp4`}>
+                      <DownloadIcon />
+                      下载
+                    </a>
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>}
           </div>
         </div>
       </CardHeader>

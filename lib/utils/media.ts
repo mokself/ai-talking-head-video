@@ -139,3 +139,7 @@ export async function createLocalMediaResponse(request: Request, filePath: strin
     },
   })
 }
+
+export function ffmpegPath(path: string) {
+  return path.replace(/\\/g, "/").replace(/^([A-Z]):/, '$1\\\\:')
+}
