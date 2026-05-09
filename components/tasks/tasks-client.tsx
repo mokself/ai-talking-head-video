@@ -1,6 +1,7 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
 import { useMemo, useState } from "react"
 import useSWR from "swr"
 import { RefreshCcwIcon, VideoIcon, DownloadIcon, MoreVerticalIcon, XIcon, CaptionsIcon } from "lucide-react"
@@ -228,18 +229,6 @@ function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }
     }
   }
 
-  const [packaging, setPackaging] = useState(false)
-  const handlePackaging = async () => {
-    if (packaging || !task.runninghubId) return
-    setPackaging(true)
-    try {
-      await fetch(`/api/tasks/${task.runninghubId}/packaging`, { method: "POST" })
-      onRefresh()
-    } finally {
-      setPackaging(false)
-    }
-  }
-
   return (
     <Card size="sm" className="overflow-hidden">
       <CardHeader className="border-b">
@@ -264,9 +253,11 @@ function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }
                   </DropdownMenuItem>
                 ) : null}
                 {canPackaging ? (
-                  <DropdownMenuItem disabled={packaging} onSelect={() => void handlePackaging()}>
-                    <CaptionsIcon />
-                    {packaging ? "包装中..." : "包装"}
+                  <DropdownMenuItem asChild>
+                    <Link href={`/packaging/${task.runninghubId}`}>
+                      <CaptionsIcon />
+                      包装
+                    </Link>
                   </DropdownMenuItem>
                 ) : null}
                 {canDownload ? (

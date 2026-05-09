@@ -1,0 +1,509 @@
+"use client"
+
+import { useEffect, useState, useRef } from 'react'
+import { Player } from '@remotion/player'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DownloadIcon, Loader2Icon, ArrowLeftIcon, UploadIcon, PlayIcon, PauseIcon, TrashIcon } from 'lucide-react'
+import { SubtitleVideo } from '@/subtitle-remotion/compositions/SubtitleVideo'
+import { SUBTITLE_PRESETS, DEFAULT_STYLE } from '@/subtitle-remotion/presets'
+import { parseSRT } from '@/subtitle-remotion/utils/srt-parser'
+import type { SubtitleStyle, SRTEntry } from '@/subtitle-remotion/types'
+import Link from 'next/link'
+
+interface BgmItem {
+  id: number
+  name: string
+  filePath: string
+  duration: number
+  fileSize: number
+}
+
+interface PackagingClientProps {
+  taskId: number
+}
+
+export function PackagingClient({ taskId }: PackagingClientProps) {
+  const [style, setStyle] = useState<SubtitleStyle>(DEFAULT_STYLE)
+  const [subtitles, setSubtitles] = useState<SRTEntry[]>([])
+  const [srtContent, setSrtContent] = useState<string>('')
+  const [loading, setLoading] = useState(true)
+  const [rendering, setRendering] = useState(false)
+  const [videoDuration, setVideoDuration] = useState(10)
+
+  const [bgmList, setBgmList] = useState<BgmItem[]>([])
+  const [selectedBgmId, setSelectedBgmId] = useState<number | null>(null)
+  const [bgmVolume, setBgmVolume] = useState(50)
+  const [bgmFadeIn, setBgmFadeIn] = useState(0)
+  const [bgmFadeOut, setBgmFadeOut] = useState(0)
+  const [uploadingBgm, setUploadingBgm] = useState(false)
+  const [previewPlaying, setPreviewPlaying] = useState(false)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    fetch(`/api/tasks/${taskId}/srt`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(({ data }) => {
+        if (cancelled || !data) return
+        setSrtContent(data.srt)
+        const parsed = parseSRT(data.srt)
+        setSubtitles(parsed)
+        if (parsed.length > 0) {
+          const lastEntry = parsed[parsed.length - 1]
+          setVideoDuration(Math.ceil(lastEntry.endTime) + 1)
+        }
+      })
+      .catch((error) => console.error('Failed to fetch SRT:', error))
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => { cancelled = true }
+  }, [taskId])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/bgm')
+      .then((res) => (res.ok ? res.json() : null))
+      .then(({ data } = {}) => {
+        if (!cancelled && data) setBgmList(data)
+      })
+      .catch((error) => console.error('Failed to fetch BGM list:', error))
+    return () => { cancelled = true }
+  }, [])
+
+  const handleBgmUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadingBgm(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const res = await fetch('/api/bgm', {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (res.ok) {
+        const { data } = await res.json()
+        setBgmList((prev) => [data, ...prev])
+        setSelectedBgmId(data.id)
+      }
+    } catch (error) {
+      console.error('Failed to upload BGM:', error)
+    } finally {
+      setUploadingBgm(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+    }
+  }
+
+  const handleDeleteBgm = async (id: number) => {
+    stopPreview()
+    try {
+      const res = await fetch(`/api/bgm/${id}`, { method: 'DELETE' })
+      if (res.ok) {
+        setBgmList((prev) => prev.filter((bgm) => bgm.id !== id))
+        if (selectedBgmId === id) {
+          setSelectedBgmId(null)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to delete BGM:', error)
+    }
+  }
+
+  const togglePreview = () => {
+    if (previewPlaying) {
+      stopPreview()
+    } else {
+      startPreview()
+    }
+  }
+
+  const startPreview = () => {
+    if (!selectedBgmId) return
+    stopPreview()
+    const audio = new Audio(`/api/bgm/${selectedBgmId}/file`)
+    audio.volume = bgmVolume / 100
+    audio.addEventListener('ended', () => setPreviewPlaying(false))
+    audio.play()
+    audioRef.current = audio
+    setPreviewPlaying(true)
+  }
+
+  const stopPreview = () => {
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current.src = ''
+      audioRef.current = null
+    }
+    setPreviewPlaying(false)
+  }
+
+  const handlePresetSelect = (presetId: string) => {
+    const preset = SUBTITLE_PRESETS.find((p) => p.id === presetId)
+    if (preset) {
+      setStyle(preset.style)
+    }
+  }
+
+  const updateStyle = (updates: Partial<SubtitleStyle>) => {
+    setStyle((prev) => ({ ...prev, ...updates }))
+  }
+
+  const handleRender = async () => {
+    setRendering(true)
+    try {
+      const bgm = selectedBgmId
+        ? { id: selectedBgmId, volume: bgmVolume, fadeIn: bgmFadeIn, fadeOut: bgmFadeOut }
+        : undefined
+
+      const response = await fetch(`/api/tasks/${taskId}/packaging/render`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ style, srtContent, bgm }),
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        const downloadResponse = await fetch(result.data.outputPath)
+        const blob = await downloadResponse.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `video-${taskId}-subtitled.mp4`
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        URL.revokeObjectURL(url)
+      }
+    } catch (error) {
+      console.error('Render failed:', error)
+    } finally {
+      setRendering(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6 h-[calc(100vh-8rem)]">
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/tasks">
+            <ArrowLeftIcon />
+          </Link>
+        </Button>
+        <div>
+          <h1 className="text-2xl font-bold">视频包装 - 任务 #{taskId}</h1>
+          <p className="text-muted-foreground">预览并自定义字幕样式</p>
+        </div>
+      </div>
+
+      <div className="flex-1 flex gap-6 min-h-0 h-full">
+        <Card className="flex-1 flex flex-col">
+          <CardHeader className="border-b">
+            <CardTitle>预览</CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 flex items-center justify-center bg-black rounded-b-lg p-4">
+            {loading ? (
+              <Loader2Icon className="animate-spin text-white" />
+            ) : subtitles.length > 0 ? (
+              <Player
+                component={SubtitleVideo as unknown as React.FC<Record<string, unknown>>}
+                inputProps={{
+                  videoSrc: `/api/tasks/${taskId}/video`,
+                  subtitles,
+                  style,
+                  bgmSrc: selectedBgmId ? `/api/bgm/${selectedBgmId}/file` : undefined,
+                  bgmVolume,
+                }}
+                durationInFrames={videoDuration * 30}
+                fps={30}
+                compositionWidth={1080}
+                compositionHeight={1920}
+                style={{
+                  height: '100%',
+                  aspectRatio: '9/16',
+                }}
+                controls
+                autoPlay={false}
+              />
+            ) : (
+              <p className="text-white">暂无字幕数据</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="w-80 flex flex-col min-h-0 overflow-hidden">
+          <CardHeader className="border-b">
+            <CardTitle>样式设置</CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 flex flex-col gap-4 overflow-y-auto min-h-0 pt-4">
+            <Tabs defaultValue="presets" className="flex-1 flex flex-col">
+              <TabsList className="w-full">
+                <TabsTrigger value="presets" className="flex-1">预设模板</TabsTrigger>
+                <TabsTrigger value="custom" className="flex-1">自定义</TabsTrigger>
+                <TabsTrigger value="bgm" className="flex-1">BGM</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="presets" className="space-y-3 mt-4 min-h-0">
+                {SUBTITLE_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    variant={style === preset.style ? 'default' : 'outline'}
+                    className="w-full justify-start"
+                    onClick={() => handlePresetSelect(preset.id)}
+                  >
+                    <span className="font-medium">{preset.name}</span>
+                    <span className="ml-2 text-muted-foreground text-xs">{preset.preview}</span>
+                  </Button>
+                ))}
+              </TabsContent>
+
+              <TabsContent value="custom" className="space-y-4 mt-4 min-h-0">
+                <div className="space-y-2">
+                  <Label>字体大小</Label>
+                  <Input
+                    type="number"
+                    value={style.fontSize}
+                    onChange={(e) => updateStyle({ fontSize: Number(e.target.value) })}
+                    min={12}
+                    max={72}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>字体</Label>
+                  <Select value={style.fontFamily} onValueChange={(v) => updateStyle({ fontFamily: v })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sans-serif">无衬线</SelectItem>
+                      <SelectItem value="serif">衬线</SelectItem>
+                      <SelectItem value="monospace">等宽</SelectItem>
+                      <SelectItem value="cursive">手写</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>文字颜色</Label>
+                  <Input
+                    type="color"
+                    value={style.color}
+                    onChange={(e) => updateStyle({ color: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>描边颜色</Label>
+                  <Input
+                    type="color"
+                    value={style.strokeColor}
+                    onChange={(e) => updateStyle({ strokeColor: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>描边宽度</Label>
+                  <Input
+                    type="number"
+                    value={style.strokeWidth}
+                    onChange={(e) => updateStyle({ strokeWidth: Number(e.target.value) })}
+                    min={0}
+                    max={10}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>阴影模糊</Label>
+                  <Input
+                    type="number"
+                    value={style.shadowBlur}
+                    onChange={(e) => updateStyle({ shadowBlur: Number(e.target.value) })}
+                    min={0}
+                    max={30}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>位置</Label>
+                  <Select value={style.position} onValueChange={(v: 'top' | 'center' | 'bottom') => updateStyle({ position: v })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="top">顶部</SelectItem>
+                      <SelectItem value="center">居中</SelectItem>
+                      <SelectItem value="bottom">底部</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>动画效果</Label>
+                  <Select value={style.animation} onValueChange={(v: 'none' | 'fade' | 'slide' | 'typewriter') => updateStyle({ animation: v })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">无</SelectItem>
+                      <SelectItem value="fade">淡入淡出</SelectItem>
+                      <SelectItem value="slide">滑入</SelectItem>
+                      <SelectItem value="typewriter">打字机</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="bgm" className="space-y-4 mt-4 min-h-0">
+                <div className="space-y-2">
+                  <Label>选择 BGM</Label>
+                  <div className="flex gap-2">
+                    <Select
+                      value={selectedBgmId?.toString() || 'none'}
+                      onValueChange={(v) => {
+                        const id = v === 'none' ? null : Number(v)
+                        setSelectedBgmId(id)
+                        stopPreview()
+                      }}
+                    >
+                      <SelectTrigger className="flex-1">
+                        <SelectValue placeholder="选择背景音乐" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">无</SelectItem>
+                        {bgmList.map((bgm) => (
+                          <SelectItem key={bgm.id} value={bgm.id.toString()}>
+                            {bgm.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".mp3,.wav,.m4a,.ogg,.flac,.aac"
+                      className="hidden"
+                      onChange={handleBgmUpload}
+                    />
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingBgm}
+                    >
+                      {uploadingBgm ? (
+                        <Loader2Icon className="animate-spin" />
+                      ) : (
+                        <UploadIcon />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {selectedBgmId && (
+                  <>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        onClick={togglePreview}
+                      >
+                        {previewPlaying ? (
+                          <>
+                            <PauseIcon className="mr-2 h-4 w-4" />
+                            停止预览
+                          </>
+                        ) : (
+                          <>
+                            <PlayIcon className="mr-2 h-4 w-4" />
+                            预览 BGM
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handleDeleteBgm(selectedBgmId)}
+                      >
+                        <TrashIcon className="h-4 w-4" />
+                      </Button>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>音量 ({bgmVolume}%)</Label>
+                      <Input
+                        type="range"
+                        value={bgmVolume}
+                        onChange={(e) => setBgmVolume(Number(e.target.value))}
+                        min={0}
+                        max={100}
+                        step={5}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>淡入时间 (秒)</Label>
+                      <Input
+                        type="number"
+                        value={bgmFadeIn}
+                        onChange={(e) => setBgmFadeIn(Number(e.target.value))}
+                        min={0}
+                        max={10}
+                        step={0.5}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>淡出时间 (秒)</Label>
+                      <Input
+                        type="number"
+                        value={bgmFadeOut}
+                        onChange={(e) => setBgmFadeOut(Number(e.target.value))}
+                        min={0}
+                        max={10}
+                        step={0.5}
+                      />
+                    </div>
+                  </>
+                )}
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+          <div className="p-4 border-t">
+            <Button
+              className="w-full"
+              size="lg"
+              onClick={handleRender}
+              disabled={rendering || subtitles.length === 0}
+            >
+              {rendering ? (
+                <>
+                  <Loader2Icon className="animate-spin mr-2" />
+                  渲染中...
+                </>
+              ) : (
+                <>
+                  <DownloadIcon className="mr-2" />
+                  下载视频
+                </>
+              )}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </div>
+  )
+}

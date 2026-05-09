@@ -12,6 +12,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@remotion/cli": "^4.0.459",
+    "@remotion/media-utils": "^4.0.459",
+    "@remotion/player": "^4.0.459",
+    "@remotion/renderer": "^4.0.459",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.9.0",
@@ -22,6 +26,7 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-photo-view": "^1.2.7",
+    "remotion": "^4.0.459",
     "shadcn": "^4.4.0",
     "sonner": "^2.0.7",
     "swr": "^2.4.1",
