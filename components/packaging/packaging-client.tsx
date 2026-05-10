@@ -351,6 +351,75 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
                   </Select>
                 </div>
 
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-2">
+                    <Label>X 偏移</Label>
+                    <Input
+                      type="number"
+                      value={style.positionOffsetX}
+                      onChange={(e) => updateStyle({ positionOffsetX: Number(e.target.value) })}
+                      min={-500}
+                      max={500}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Y 偏移</Label>
+                    <Input
+                      type="number"
+                      value={style.positionOffsetY}
+                      onChange={(e) => updateStyle({ positionOffsetY: Number(e.target.value) })}
+                      min={-500}
+                      max={500}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>背景颜色</Label>
+                  <Input
+                    type="color"
+                    value={style.backgroundColor}
+                    onChange={(e) => updateStyle({ backgroundColor: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>背景大小 ({style.backgroundPadding}px)</Label>
+                  <Input
+                    type="range"
+                    value={style.backgroundPadding}
+                    onChange={(e) => updateStyle({ backgroundPadding: Number(e.target.value) })}
+                    min={0}
+                    max={50}
+                    step={1}
+                  />
+                  <p className="text-xs text-muted-foreground">设为 0 则无背景</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>背景透明度 ({style.backgroundOpacity}%)</Label>
+                  <Input
+                    type="range"
+                    value={style.backgroundOpacity}
+                    onChange={(e) => updateStyle({ backgroundOpacity: Number(e.target.value) })}
+                    min={0}
+                    max={100}
+                    step={5}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>背景圆角 ({style.borderRadius}px)</Label>
+                  <Input
+                    type="range"
+                    value={style.borderRadius}
+                    onChange={(e) => updateStyle({ borderRadius: Number(e.target.value) })}
+                    min={0}
+                    max={50}
+                    step={1}
+                  />
+                </div>
+
                 <div className="space-y-2">
                   <Label>动画效果</Label>
                   <Select value={style.animation} onValueChange={(v: 'none' | 'fade' | 'slide' | 'typewriter') => updateStyle({ animation: v })}>

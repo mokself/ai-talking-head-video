@@ -13,7 +13,7 @@ export function RemotionRoot() {
     <>
       <Composition
         id="SubtitleVideo"
-        component={SubtitleVideo}
+        component={SubtitleVideo as unknown as React.FC<Record<string, unknown>>}
         durationInFrames={300}
         fps={30}
         width={1080}
@@ -22,6 +22,8 @@ export function RemotionRoot() {
           videoSrc: '',
           subtitles: defaultSubtitles,
           style: DEFAULT_STYLE,
+          bgmFadeIn: 0,
+          bgmFadeOut: 0,
         }}
       />
     </>

@@ -21,6 +21,11 @@ const subtitleStyleSchema = z.object({
   shadowOffsetX: z.number(),
   shadowOffsetY: z.number(),
   position: z.enum(['top', 'center', 'bottom']),
+  positionOffsetX: z.number().min(-500).max(500).default(0),
+  positionOffsetY: z.number().min(-500).max(500).default(0),
+  backgroundOpacity: z.number().min(0).max(100).default(0),
+  backgroundPadding: z.number().min(0).max(50).default(0),
+  borderRadius: z.number().min(0).max(50).default(4),
   animation: z.enum(['none', 'fade', 'slide', 'typewriter']),
 })
 

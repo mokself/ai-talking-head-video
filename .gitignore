@@ -37,3 +37,4 @@ next-env.d.ts
 
 /public/generated-covers
 /public/uploads
+/public/remotion-bundle

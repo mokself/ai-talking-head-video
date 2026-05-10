@@ -8,9 +8,15 @@ importers:
 
   .:
     dependencies:
+      '@remotion/bundler':
+        specifier: ^4.0.459
+        version: 4.0.459(@swc/helpers@0.5.15)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@remotion/cli':
         specifier: ^4.0.459
         version: 4.0.459(@swc/helpers@0.5.15)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@remotion/compositor-win32-x64-msvc':
+        specifier: ^4.0.459
+        version: 4.0.459
       '@remotion/media-utils':
         specifier: ^4.0.459
         version: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -6086,7 +6092,7 @@ snapshots:
       react-refresh: 0.18.0
       remotion: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       source-map: 0.7.3
-      style-loader: 4.0.0(webpack@5.105.0(postcss@8.5.10))
+      style-loader: 4.0.0(webpack@5.105.0(esbuild@0.25.0)(postcss@8.5.10))
       webpack: 5.105.0(esbuild@0.25.0)(postcss@8.5.10)
     transitivePeerDependencies:
       - '@minify-html/node'
@@ -6154,8 +6160,7 @@ snapshots:
   '@remotion/compositor-linux-x64-musl@4.0.459':
     optional: true
 
-  '@remotion/compositor-win32-x64-msvc@4.0.459':
-    optional: true
+  '@remotion/compositor-win32-x64-msvc@4.0.459': {}
 
   '@remotion/licensing@4.0.459': {}
 
@@ -9085,7 +9090,7 @@ snapshots:
 
   strip-json-comments@3.1.1: {}
 
-  style-loader@4.0.0(webpack@5.105.0(postcss@8.5.10)):
+  style-loader@4.0.0(webpack@5.105.0(esbuild@0.25.0)(postcss@8.5.10)):
     dependencies:
       webpack: 5.105.0(esbuild@0.25.0)(postcss@8.5.10)
 

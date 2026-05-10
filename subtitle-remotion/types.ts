@@ -3,6 +3,9 @@ export interface SubtitleStyle {
   fontFamily: string
   color: string
   backgroundColor: string
+  backgroundOpacity: number
+  backgroundPadding: number
+  borderRadius: number
   strokeColor: string
   strokeWidth: number
   shadowColor: string
@@ -10,6 +13,8 @@ export interface SubtitleStyle {
   shadowOffsetX: number
   shadowOffsetY: number
   position: 'top' | 'center' | 'bottom'
+  positionOffsetX: number
+  positionOffsetY: number
   animation: 'none' | 'fade' | 'slide' | 'typewriter'
 }
 

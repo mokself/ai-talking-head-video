@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { randomUUID } from "node:crypto"
+import path from "node:path"
+
 import { getRunninghubTaskById } from "@/lib/repositories/runninghub.repo"
 import { getRunninghubTaskOutputSRTString } from "@/lib/services/runninghub-task.service"
-import { addSubtitleToVideo } from "@/lib/services/video-packaging.service"
+import { renderVideoWithSubtitles } from "@/lib/services/video-packaging.service"
+import { DEFAULT_STYLE } from "@/subtitle-remotion/presets"
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
 import logger from "@/lib/utils/logger"
 
@@ -28,7 +32,15 @@ export async function POST(
     }
 
     const srtContent = await getRunninghubTaskOutputSRTString(rhTask)
-    const outputPath = await addSubtitleToVideo(srtContent, rhTask.outputPath)
+    const outputFileName = `video-${params.id}-${randomUUID()}.mp4`
+    const outputPath = path.join(process.env.PACKAGING_OUTPUT_PATH || process.cwd(), outputFileName)
+
+    await renderVideoWithSubtitles({
+      videoPath: rhTask.outputPath,
+      srtContent,
+      style: DEFAULT_STYLE,
+      outputPath,
+    })
 
     return NextResponse.json({ data: { outputPath }, message: "包装成功" })
   } catch (error) {
