@@ -108,7 +108,20 @@ async function execute() {
           await taskCreate()
         }
       }
+    }
 
+    if (tasks.length < Number(process.env.TASK_QUEUE_SIZE || 1)) {
+      try {
+        await taskCreate()
+      } catch(error) {
+        logError("提交任务到队列失败", error)
+      }
+    }
+
+    if (tasks.length > 0) {
+      log('休眠中(10s)...')
+      await sleep(10000)
+    } else {
       log('休眠中(3s)...')
       await sleep(3000)
     }
