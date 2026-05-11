@@ -1,6 +1,7 @@
 import "server-only"
 
 import path from "node:path"
+import os from "node:os"
 import { pathToFileURL } from "node:url"
 import { mkdir } from "node:fs/promises"
 import { bundle } from "@remotion/bundler"
@@ -22,24 +23,18 @@ interface RenderOptions {
   bgm?: BgmOptions
 }
 
-let cachedServeUrl: string | null = null
+let cachedBundlePath: string | null = null
 
-async function getServeUrl(): Promise<string> {
-  if (cachedServeUrl) return cachedServeUrl
-
-  const outDir = path.resolve(process.cwd(), "public/remotion-bundle")
-  await mkdir(outDir, { recursive: true })
+async function getBundlePath(): Promise<string> {
+  if (cachedBundlePath) return cachedBundlePath
 
   const entryPoint = path.resolve(process.cwd(), "subtitle-remotion/index.server.tsx")
-  await bundle({
+  cachedBundlePath = await bundle({
     entryPoint,
-    outDir,
     onProgress: () => {},
   })
 
-  const port = process.env.PORT || 3000
-  cachedServeUrl = `http://localhost:${port}/remotion-bundle`
-  return cachedServeUrl
+  return cachedBundlePath
 }
 
 export async function renderVideoWithSubtitles(options: RenderOptions): Promise<void> {
@@ -48,7 +43,7 @@ export async function renderVideoWithSubtitles(options: RenderOptions): Promise<
   const outputDir = path.dirname(outputPath)
   await mkdir(outputDir, { recursive: true })
 
-  const serveUrl = await getServeUrl()
+  const serveUrl = await getBundlePath()
 
   const subtitles: SRTEntry[] = parseSRTSimple(srtContent)
 

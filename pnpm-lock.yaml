@@ -17,6 +17,9 @@ importers:
       '@remotion/compositor-win32-x64-msvc':
         specifier: ^4.0.459
         version: 4.0.459
+      '@remotion/media':
+        specifier: 4.0.459
+        version: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@remotion/media-utils':
         specifier: ^4.0.459
         version: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -25,6 +28,9 @@ importers:
         version: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@remotion/renderer':
         specifier: ^4.0.459
+        version: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@remotion/web-renderer':
+        specifier: 4.0.459
         version: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       class-variance-authority:
         specifier: ^0.7.1
@@ -1573,6 +1579,11 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@remotion/compositor-darwin-x64@4.0.459':
+    resolution: {integrity: sha512-CBtAEiVzcLr75zKQNfMbPKkPJXcLWidtryUXlhmJeGv4N52qL/lycQ6o2/olLTnUeuxjjnop8RWEEVp9mxu1TA==}
+    cpu: [x64]
+    os: [darwin]
+
   '@remotion/compositor-linux-arm64-gnu@4.0.459':
     resolution: {integrity: sha512-uiBxn7vICcu7yoN1LW+m7em7/HStyAaQYYII0XSwWFf/QSsfeEESxVJTUftzAeqVEGU4lM37L6/Qob+DmLvHLA==}
     cpu: [arm64]
@@ -1610,6 +1621,12 @@ packages:
 
   '@remotion/media-utils@4.0.459':
     resolution: {integrity: sha512-HglobwSGK3VbBpDVcWzEJg3Wq8js426HVOEl4tE8mdLB0klXoVWVHrlVSQp4hP3eZhsYugvt6p2+qh0BpFJ2JQ==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
+  '@remotion/media@4.0.459':
+    resolution: {integrity: sha512-lz1borl/dI/2IA7ULYrpdd/C8BfPmdjBmALPRn5wD2eON1dRtEmftKbMUU9Wubi30c8IdwotnuXP3ocZig5aaw==}
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
@@ -6092,7 +6109,7 @@ snapshots:
       react-refresh: 0.18.0
       remotion: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       source-map: 0.7.3
-      style-loader: 4.0.0(webpack@5.105.0(esbuild@0.25.0)(postcss@8.5.10))
+      style-loader: 4.0.0(webpack@5.105.0(postcss@8.5.10))
       webpack: 5.105.0(esbuild@0.25.0)(postcss@8.5.10)
     transitivePeerDependencies:
       - '@minify-html/node'
@@ -6148,6 +6165,9 @@ snapshots:
   '@remotion/compositor-darwin-arm64@4.0.459':
     optional: true
 
+  '@remotion/compositor-darwin-x64@4.0.459':
+    optional: true
+
   '@remotion/compositor-linux-arm64-gnu@4.0.459':
     optional: true
 
@@ -6173,6 +6193,14 @@ snapshots:
       react-dom: 19.2.5(react@19.2.5)
       remotion: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
 
+  '@remotion/media@4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+    dependencies:
+      mediabunny: 1.42.0
+      react: 19.2.5
+      react-dom: 19.2.5(react@19.2.5)
+      remotion: 4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      zod: 4.3.6
+
   '@remotion/player@4.0.459(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
       react: 19.2.5
@@ -6192,6 +6220,7 @@ snapshots:
       ws: 8.17.1
     optionalDependencies:
       '@remotion/compositor-darwin-arm64': 4.0.459
+      '@remotion/compositor-darwin-x64': 4.0.459
       '@remotion/compositor-linux-arm64-gnu': 4.0.459
       '@remotion/compositor-linux-arm64-musl': 4.0.459
       '@remotion/compositor-linux-x64-gnu': 4.0.459
@@ -9090,7 +9119,7 @@ snapshots:
 
   strip-json-comments@3.1.1: {}
 
-  style-loader@4.0.0(webpack@5.105.0(esbuild@0.25.0)(postcss@8.5.10)):
+  style-loader@4.0.0(webpack@5.105.0(postcss@8.5.10)):
     dependencies:
       webpack: 5.105.0(esbuild@0.25.0)(postcss@8.5.10)
 

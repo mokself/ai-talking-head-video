@@ -1,5 +1,6 @@
 import React from 'react'
-import { AbsoluteFill, Video, Audio, useVideoConfig, useCurrentFrame, interpolate } from 'remotion'
+import { AbsoluteFill, useVideoConfig, useCurrentFrame, interpolate } from 'remotion'
+import { Video, Audio } from '@remotion/media'
 import { Subtitle } from '../components/Subtitle'
 import type { SubtitleStyle, SRTEntry } from '../types'
 
@@ -50,6 +51,9 @@ export function SubtitleVideo({
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
       <Video
         src={videoSrc}
+        durationInFrames={durationInFrames}
+        from={0}
+        name="Video"
         style={{
           width: '100%',
           height: '100%',
@@ -57,7 +61,7 @@ export function SubtitleVideo({
         }}
       />
       {bgmSrc && (
-        <Audio src={bgmSrc} volume={volume} />
+        <Audio src={bgmSrc} volume={volume} durationInFrames={durationInFrames} from={0} name="BGM" showInTimeline={false} />
       )}
       {subtitles.map((entry) => (
         <Subtitle key={entry.index} entry={entry} style={style} />

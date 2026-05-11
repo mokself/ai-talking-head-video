@@ -30,10 +30,11 @@ interface PackagingClientProps {
 export function PackagingClient({ taskId }: PackagingClientProps) {
   const [style, setStyle] = useState<SubtitleStyle>(DEFAULT_STYLE)
   const [subtitles, setSubtitles] = useState<SRTEntry[]>([])
-  const [srtContent, setSrtContent] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [rendering, setRendering] = useState(false)
+  const [renderProgress, setRenderProgress] = useState(0)
   const [videoDuration, setVideoDuration] = useState(10)
+  const abortControllerRef = useRef<AbortController | null>(null)
 
   const [bgmList, setBgmList] = useState<BgmItem[]>([])
   const [selectedBgmId, setSelectedBgmId] = useState<number | null>(null)
@@ -52,7 +53,6 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
       .then((res) => (res.ok ? res.json() : null))
       .then(({ data }) => {
         if (cancelled || !data) return
-        setSrtContent(data.srt)
         const parsed = parseSRT(data.srt)
         setSubtitles(parsed)
         if (parsed.length > 0) {
@@ -164,35 +164,83 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
 
   const handleRender = async () => {
     setRendering(true)
-    try {
-      const bgm = selectedBgmId
-        ? { id: selectedBgmId, volume: bgmVolume, fadeIn: bgmFadeIn, fadeOut: bgmFadeOut }
-        : undefined
+    setRenderProgress(0)
+    const abortController = new AbortController()
+    abortControllerRef.current = abortController
 
-      const response = await fetch(`/api/tasks/${taskId}/packaging/render`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ style, srtContent, bgm }),
+    try {
+      const videoRes = await fetch(`/api/tasks/${taskId}/video`)
+      const videoBlob = await videoRes.blob()
+      const videoBlobUrl = URL.createObjectURL(videoBlob)
+
+      let bgmBlobUrl: string | undefined
+      if (selectedBgmId) {
+        const bgmRes = await fetch(`/api/bgm/${selectedBgmId}/file`)
+        const bgmBlob = await bgmRes.blob()
+        bgmBlobUrl = URL.createObjectURL(bgmBlob)
+      }
+
+      const { renderMediaOnWeb } = await import('@remotion/web-renderer')
+      const result = await renderMediaOnWeb({
+        composition: {
+          id: 'SubtitleVideo',
+          component: SubtitleVideo as unknown as React.FC<Record<string, unknown>>,
+          durationInFrames: videoDuration * 30,
+          fps: 30,
+          width: 1080,
+          height: 1920,
+          defaultProps: {
+            videoSrc: '',
+            subtitles: [],
+            style: DEFAULT_STYLE,
+            bgmVolume: 50,
+            bgmFadeIn: 0,
+            bgmFadeOut: 0,
+          },
+        },
+        inputProps: {
+          videoSrc: videoBlobUrl,
+          subtitles,
+          style,
+          bgmSrc: bgmBlobUrl,
+          bgmVolume,
+          bgmFadeIn,
+          bgmFadeOut,
+        },
+        videoCodec: 'h264',
+        container: 'mp4',
+        licenseKey: 'free-license',
+        signal: abortController.signal,
+        onProgress: (progress) => {
+          setRenderProgress(Math.round(progress.progress * 100))
+        },
       })
 
-      if (response.ok) {
-        const result = await response.json()
-        const downloadResponse = await fetch(result.data.outputPath)
-        const blob = await downloadResponse.blob()
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `video-${taskId}-subtitled.mp4`
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        URL.revokeObjectURL(url)
-      }
+      const blob = await result.getBlob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `video-${taskId}-subtitled.mp4`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+
+      URL.revokeObjectURL(videoBlobUrl)
+      if (bgmBlobUrl) URL.revokeObjectURL(bgmBlobUrl)
     } catch (error) {
-      console.error('Render failed:', error)
+      if ((error as Error).name !== 'AbortError') {
+        console.error('Render failed:', error)
+      }
     } finally {
       setRendering(false)
+      setRenderProgress(0)
+      abortControllerRef.current = null
     }
+  }
+
+  const handleCancelRender = () => {
+    abortControllerRef.current?.abort()
   }
 
   return (
@@ -551,25 +599,46 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
               </TabsContent>
             </Tabs>
           </CardContent>
-          <div className="p-4 border-t">
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={handleRender}
-              disabled={rendering || subtitles.length === 0}
-            >
-              {rendering ? (
-                <>
-                  <Loader2Icon className="animate-spin mr-2" />
-                  渲染中...
-                </>
-              ) : (
-                <>
-                  <DownloadIcon className="mr-2" />
-                  下载视频
-                </>
+          <div className="p-4 border-t space-y-2">
+            {rendering && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>合成进度</span>
+                  <span>{renderProgress}%</span>
+                </div>
+                <div className="w-full bg-secondary rounded-full h-2">
+                  <div
+                    className="bg-primary h-2 rounded-full transition-all duration-300"
+                    style={{ width: `${renderProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Button
+                className="flex-1"
+                size="lg"
+                onClick={handleRender}
+                disabled={rendering || subtitles.length === 0}
+              >
+                {rendering ? (
+                  <>
+                    <Loader2Icon className="animate-spin mr-2" />
+                    合成中 {renderProgress}%
+                  </>
+                ) : (
+                  <>
+                    <DownloadIcon className="mr-2" />
+                    下载视频
+                  </>
+                )}
+              </Button>
+              {rendering && (
+                <Button variant="destructive" size="lg" onClick={handleCancelRender}>
+                  取消
+                </Button>
               )}
-            </Button>
+            </div>
           </div>
         </Card>
       </div>
