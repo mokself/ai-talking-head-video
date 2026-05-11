@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DownloadIcon, Loader2Icon, ArrowLeftIcon, UploadIcon, PlayIcon, PauseIcon, TrashIcon } from 'lucide-react'
+import { DownloadIcon, Loader2Icon, ArrowLeftIcon, UploadIcon, PlayIcon, PauseIcon, TrashIcon, SaveIcon } from 'lucide-react'
 import { SubtitleVideo } from '@/subtitle-remotion/compositions/SubtitleVideo'
 import { SUBTITLE_PRESETS, DEFAULT_STYLE } from '@/subtitle-remotion/presets'
+import type { SubtitlePreset } from '@/subtitle-remotion/types'
 import { parseSRT } from '@/subtitle-remotion/utils/srt-parser'
 import { getAllFontOptions, BUILTIN_FONTS } from '@/subtitle-remotion/fonts'
 import type { SubtitleStyle, SRTEntry } from '@/subtitle-remotion/types'
@@ -28,9 +29,27 @@ interface PackagingClientProps {
   taskId: number
 }
 
+const STORAGE_KEY = 'custom-subtitle-presets'
+
+function loadCustomPresets(): SubtitlePreset[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+function saveCustomPresetsToStorage(presets: SubtitlePreset[]) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(presets))
+}
+
 export function PackagingClient({ taskId }: PackagingClientProps) {
   const [style, setStyle] = useState<SubtitleStyle>(DEFAULT_STYLE)
   const [subtitles, setSubtitles] = useState<SRTEntry[]>([])
+  const [customPresets, setCustomPresets] = useState<SubtitlePreset[]>(loadCustomPresets)
+  const [presetName, setPresetName] = useState('')
   const [loading, setLoading] = useState(true)
   const [rendering, setRendering] = useState(false)
   const [renderProgress, setRenderProgress] = useState(0)
@@ -153,10 +172,30 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
   }
 
   const handlePresetSelect = (presetId: string) => {
-    const preset = SUBTITLE_PRESETS.find((p) => p.id === presetId)
+    const preset = SUBTITLE_PRESETS.find((p) => p.id === presetId) ?? customPresets.find((p) => p.id === presetId)
     if (preset) {
       setStyle(preset.style)
     }
+  }
+
+  const handleSavePreset = () => {
+    const name = presetName.trim() || `自定义 ${customPresets.length + 1}`
+    const newPreset: SubtitlePreset = {
+      id: `custom-${Date.now()}`,
+      name,
+      preview: '自定义',
+      style: { ...style },
+    }
+    const updated = [newPreset, ...customPresets]
+    setCustomPresets(updated)
+    saveCustomPresetsToStorage(updated)
+    setPresetName('')
+  }
+
+  const handleDeleteCustomPreset = (id: string) => {
+    const updated = customPresets.filter((p) => p.id !== id)
+    setCustomPresets(updated)
+    saveCustomPresetsToStorage(updated)
   }
 
   const updateStyle = (updates: Partial<SubtitleStyle>) => {
@@ -325,6 +364,30 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
                     <span className="ml-2 text-muted-foreground text-xs">{preset.preview}</span>
                   </Button>
                 ))}
+                {customPresets.length > 0 && (
+                  <div className="pt-2 border-t">
+                    <p className="text-xs text-muted-foreground mb-2">我的预设</p>
+                    {customPresets.map((preset) => (
+                      <div key={preset.id} className="flex gap-1 mb-2">
+                        <Button
+                          variant={style === preset.style ? 'default' : 'outline'}
+                          className="flex-1 justify-start"
+                          onClick={() => handlePresetSelect(preset.id)}
+                        >
+                          <span className="font-medium">{preset.name}</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          onClick={() => handleDeleteCustomPreset(preset.id)}
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </TabsContent>
 
               <TabsContent value="custom" className="space-y-4 mt-4 min-h-0">
@@ -491,6 +554,21 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
                       <SelectItem value="typewriter">打字机</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t">
+                  <Label>预设名称</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={presetName}
+                      onChange={(e) => setPresetName(e.target.value)}
+                      placeholder="输入名称（可选）"
+                    />
+                    <Button variant="outline" onClick={handleSavePreset}>
+                      <SaveIcon className="mr-2 h-4 w-4" />
+                      保存
+                    </Button>
+                  </div>
                 </div>
               </TabsContent>
 
