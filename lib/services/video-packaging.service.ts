@@ -15,12 +15,18 @@ interface BgmOptions {
   fadeOut: number
 }
 
+interface FontInfo {
+  fontFamily: string
+  fontUrl: string
+}
+
 interface RenderOptions {
   videoPath: string
   srtContent: string
   style: SubtitleStyle
   outputPath: string
   bgm?: BgmOptions
+  customFont?: FontInfo
 }
 
 let cachedBundlePath: string | null = null
@@ -58,6 +64,7 @@ export async function renderVideoWithSubtitles(options: RenderOptions): Promise<
     bgmVolume: bgm?.volume ?? 50,
     bgmFadeIn: bgm?.fadeIn ?? 0,
     bgmFadeOut: bgm?.fadeOut ?? 0,
+    customFont: options.customFont,
   }
 
   await renderMedia({

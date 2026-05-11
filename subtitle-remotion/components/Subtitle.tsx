@@ -35,6 +35,7 @@ export function Subtitle({ entry, style }: SubtitleProps) {
     color: style.color,
     backgroundColor: bgColorWithOpacity,
     WebkitTextStroke: strokeCss,
+    paintOrder: 'stroke fill',
     textShadow: style.shadowBlur > 0
       ? `${style.shadowOffsetX}px ${style.shadowOffsetY}px ${style.shadowBlur}px ${style.shadowColor}`
       : undefined,

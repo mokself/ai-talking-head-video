@@ -36,10 +36,16 @@ const bgmSchema = z.object({
   fadeOut: z.number().min(0).max(10).default(0),
 }).optional()
 
+const customFontSchema = z.object({
+  fontFamily: z.string(),
+  fontUrl: z.string(),
+}).optional()
+
 const requestBodySchema = z.object({
   style: subtitleStyleSchema,
   srtContent: z.string(),
   bgm: bgmSchema,
+  customFont: customFontSchema,
 })
 
 const paramsSchema = z.object({
@@ -87,6 +93,7 @@ export async function POST(
       style: body.style,
       outputPath,
       bgm: bgmOptions,
+      customFont: body.customFont,
     })
 
     return NextResponse.json({

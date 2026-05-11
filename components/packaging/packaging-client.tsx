@@ -12,6 +12,7 @@ import { DownloadIcon, Loader2Icon, ArrowLeftIcon, UploadIcon, PlayIcon, PauseIc
 import { SubtitleVideo } from '@/subtitle-remotion/compositions/SubtitleVideo'
 import { SUBTITLE_PRESETS, DEFAULT_STYLE } from '@/subtitle-remotion/presets'
 import { parseSRT } from '@/subtitle-remotion/utils/srt-parser'
+import { getAllFontOptions, BUILTIN_FONTS } from '@/subtitle-remotion/fonts'
 import type { SubtitleStyle, SRTEntry } from '@/subtitle-remotion/types'
 import Link from 'next/link'
 
@@ -162,6 +163,12 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
     setStyle((prev) => ({ ...prev, ...updates }))
   }
 
+  const fontOptions = getAllFontOptions()
+  const selectedBuiltInFont = BUILTIN_FONTS.find((f) => f.fontFamily === style.fontFamily)
+  const customFont = selectedBuiltInFont
+    ? { fontFamily: selectedBuiltInFont.fontFamily, fontUrl: selectedBuiltInFont.url }
+    : undefined
+
   const handleRender = async () => {
     setRendering(true)
     setRenderProgress(0)
@@ -206,6 +213,7 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
           bgmVolume,
           bgmFadeIn,
           bgmFadeOut,
+          customFont,
         },
         videoCodec: 'h264',
         container: 'mp4',
@@ -274,6 +282,7 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
                   style,
                   bgmSrc: selectedBgmId ? `/api/bgm/${selectedBgmId}/file` : undefined,
                   bgmVolume,
+                  customFont,
                 }}
                 durationInFrames={videoDuration * 30}
                 fps={30}
@@ -337,10 +346,11 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="sans-serif">无衬线</SelectItem>
-                      <SelectItem value="serif">衬线</SelectItem>
-                      <SelectItem value="monospace">等宽</SelectItem>
-                      <SelectItem value="cursive">手写</SelectItem>
+                      {fontOptions.map((font) => (
+                        <SelectItem key={font.value} value={font.value}>
+                          {font.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
