@@ -100,7 +100,7 @@ export async function getRunninghubTaskOutputSRTString(rhTask: RunninghubTaskRep
 
     const start = parseFloat(timeMatch[1]);
     const end = parseFloat(timeMatch[2]);
-    const text = line.replace(/\([\d.,\s]+\)/, '').trim();
+    const text = line.replace(/\([\d.,\s]+\)/, '').replace(/^[\s,.，。、！!？?;；:：\-—…~]+|[\s,.，。、！!？?;；:：\-—…~]+$/g, '').trim();
 
     // 拼接 SRT
     srtContent += `${index}\n`;
