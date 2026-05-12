@@ -7,6 +7,7 @@ import useSWR from "swr"
 import { RefreshCcwIcon, VideoIcon, DownloadIcon, MoreVerticalIcon, XIcon, CaptionsIcon } from "lucide-react"
 
 import type { TaskItem } from "@/lib/types"
+import { authFetcher } from "@/lib/utils/auth-fetcher"
 import { TaskStatusBadge } from "@/components/common/task-status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -47,34 +48,11 @@ type TaskListResponse = {
 const DEFAULT_PAGE_SIZE = 10
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
-async function fetcher(url: string) {
-  const response = await fetch(url)
-  const payload = (await response.json().catch(() => null)) as
-    | TaskListResponse
-    | { message?: string }
-    | null
-
-  if (
-    !response.ok ||
-    !payload ||
-    !("data" in payload) ||
-    !("pagination" in payload)
-  ) {
-    throw new Error(
-      payload && "message" in payload
-        ? (payload.message ?? "请求失败")
-        : "请求失败"
-    )
-  }
-
-  return payload
-}
-
 export function TasksClient() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const requestUrl = `/api/tasks/poll?page=${page}&pageSize=${pageSize}`
-  const { data, isLoading, mutate, isValidating } = useSWR(requestUrl, fetcher, {
+  const { data, isLoading, mutate, isValidating } = useSWR(requestUrl, authFetcher<TaskListResponse>, {
     refreshInterval: 8000,
     keepPreviousData: true,
   })
@@ -222,7 +200,11 @@ function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }
     if (cancelling || !task.runninghubId) return
     setCancelling(true)
     try {
-      await fetch(`/api/tasks/${task.runninghubId}/cancel`, { method: "POST" })
+      const token = localStorage.getItem("api_auth_token")
+      await fetch(`/api/tasks/${task.runninghubId}/cancel`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
       onRefresh()
     } finally {
       setCancelling(false)

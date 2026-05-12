@@ -1,14 +1,37 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import logger from "./lib/utils/logger"
+import { verifyToken } from "./lib/utils/token"
 
-const IGNORED_PATHS = [/\/api\/avatars\/[^/]+\/image/, /\/api\/avatars\/[^/]+\/voice/, /\/api\/tasks\/[^/]+\/video/]
+const MEDIA_PATHS = [/\/api\/avatars\/[^/]+\/image/, /\/api\/avatars\/[^/]+\/voice/, /\/api\/tasks\/[^/]+\/video/]
+const AUTH_EXEMPT_PATHS = [/\/api\/auth\//]
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { method, nextUrl } = request
 
-  if (!IGNORED_PATHS.some((re) => re.test(nextUrl.pathname))) {
-    logger.log(`[request] ${method} ${nextUrl.pathname}${nextUrl.search}`)
+  if (method === "OPTIONS") {
+    return NextResponse.next()
+  }
+  if (MEDIA_PATHS.some((re) => re.test(nextUrl.pathname))) {
+    return NextResponse.next()
+  }
+
+  logger.log(`[request] ${method} ${nextUrl.pathname}${nextUrl.search}`)
+
+  // Check if API encryption is enabled
+  const encryptEnabled = process.env.API_ENCRYPT_ENABLE === "true"
+  if (encryptEnabled && nextUrl.pathname.startsWith("/api/")) {
+    // Skip auth check for exempt paths
+    const isExempt = AUTH_EXEMPT_PATHS.some((re) => re.test(nextUrl.pathname))
+    if (!isExempt) {
+      const authHeader = request.headers.get("authorization")
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null
+
+      if (!token || !(await verifyToken(token))) {
+        logger.log(`[auth] Unauthorized request to ${nextUrl.pathname}`)
+        return NextResponse.json({ message: "认证失败，请输入密钥" }, { status: 401 })
+      }
+    }
   }
 
   return NextResponse.next()

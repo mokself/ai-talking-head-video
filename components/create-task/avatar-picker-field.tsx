@@ -6,6 +6,7 @@ import useSWR from "swr"
 import { CheckIcon, ChevronDownIcon, Loader2Icon } from "lucide-react"
 
 import type { AvatarItem } from "@/lib/types"
+import { authFetcher } from "@/lib/utils/auth-fetcher"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -43,29 +44,6 @@ type SelectedAvatarSnapshot = Pick<AvatarItem, "id" | "name" | "avatarPath">
 
 const PAGE_SIZE = 8
 
-async function fetcher(url: string) {
-  const response = await fetch(url)
-  const payload = (await response.json().catch(() => null)) as
-    | AvatarListResponse
-    | { message?: string }
-    | null
-
-  if (
-    !response.ok ||
-    !payload ||
-    !("data" in payload) ||
-    !("pagination" in payload)
-  ) {
-    throw new Error(
-      payload && "message" in payload
-        ? (payload.message ?? "请求失败")
-        : "请求失败"
-    )
-  }
-
-  return payload
-}
-
 function getAvatarImageUrl(avatar: Pick<AvatarItem, "id" | "avatarPath">) {
   return `/api/avatars/${avatar.id}/image?v=${encodeURIComponent(avatar.avatarPath)}`
 }
@@ -75,7 +53,7 @@ export function AvatarPickerField({ id, value, onChange }: AvatarPickerFieldProp
   const [page, setPage] = useState(1)
   const [selectedAvatar, setSelectedAvatar] = useState<SelectedAvatarSnapshot | null>(null)
   const requestUrl = `/api/avatars?page=${page}&pageSize=${PAGE_SIZE}&enable=true`
-  const { data, isLoading, isValidating, error } = useSWR(requestUrl, fetcher, {
+  const { data, isLoading, isValidating, error } = useSWR(requestUrl, authFetcher<AvatarListResponse>, {
     keepPreviousData: true,
   })
 

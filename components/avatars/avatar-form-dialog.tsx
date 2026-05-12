@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { getAuthHeaders } from "@/lib/utils/auth-headers"
 
 const initialState = {
   name: "",
@@ -104,6 +105,7 @@ function AvatarFormDialogContent({
         avatar ? `/api/avatars/${avatar.id}` : "/api/avatars",
         {
           method: avatar ? "PATCH" : "POST",
+          headers: getAuthHeaders(),
           body,
         }
       )

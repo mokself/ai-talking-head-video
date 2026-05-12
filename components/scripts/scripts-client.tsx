@@ -6,6 +6,7 @@ import { FileTextIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import type { ScriptItem } from "@/lib/types"
+import { authFetcher } from "@/lib/utils/auth-fetcher"
 import { requestJson } from "@/lib/utils/request"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -62,34 +63,11 @@ type ScriptListResponse = {
 const DEFAULT_PAGE_SIZE = 20
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
-async function fetcher(url: string) {
-  const response = await fetch(url)
-  const payload = (await response.json().catch(() => null)) as
-    | ScriptListResponse
-    | { message?: string }
-    | null
-
-  if (
-    !response.ok ||
-    !payload ||
-    !("data" in payload) ||
-    !("pagination" in payload)
-  ) {
-    throw new Error(
-      payload && "message" in payload
-        ? (payload.message ?? "请求失败")
-        : "请求失败"
-    )
-  }
-
-  return payload
-}
-
 export function ScriptsClient() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const requestUrl = `/api/scripts/detail?page=${page}&pageSize=${pageSize}`
-  const { data, isLoading, mutate, isValidating } = useSWR(requestUrl, fetcher, {
+  const { data, isLoading, mutate, isValidating } = useSWR(requestUrl, authFetcher<ScriptListResponse>, {
     keepPreviousData: true,
   })
   const scripts = useMemo(() => data?.data ?? [], [data])

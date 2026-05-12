@@ -6,6 +6,7 @@ import useSWR from "swr"
 import { BotIcon, PencilIcon, PlusIcon } from "lucide-react"
 
 import type { AvatarItem } from "@/lib/types"
+import { authFetcher } from "@/lib/utils/auth-fetcher"
 import { AvatarFormDialog } from "@/components/avatars/avatar-form-dialog"
 import { DeleteAvatarDialog } from "@/components/avatars/delete-avatar-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -47,29 +48,6 @@ type AvatarListResponse = {
 
 const PAGE_SIZE = 10
 
-async function fetcher(url: string) {
-  const response = await fetch(url)
-  const payload = (await response.json().catch(() => null)) as
-    | AvatarListResponse
-    | { message?: string }
-    | null
-
-  if (
-    !response.ok ||
-    !payload ||
-    !("data" in payload) ||
-    !("pagination" in payload)
-  ) {
-    throw new Error(
-      payload && "message" in payload
-        ? (payload.message ?? "请求失败")
-        : "请求失败"
-    )
-  }
-
-  return payload
-}
-
 export function AvatarsClient() {
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(false)
@@ -77,7 +55,7 @@ export function AvatarsClient() {
   const requestUrl = `/api/avatars?page=${page}&pageSize=${PAGE_SIZE}`
   const { data, isLoading, mutate, isValidating } = useSWR(
     requestUrl,
-    fetcher,
+    authFetcher<AvatarListResponse>,
     {
       keepPreviousData: true,
     }

@@ -16,6 +16,7 @@ import { parseSRT } from '@/subtitle-remotion/utils/srt-parser'
 import { getAllFontOptions, BUILTIN_FONTS } from '@/subtitle-remotion/fonts'
 import type { SubtitleStyle, SRTEntry } from '@/subtitle-remotion/types'
 import Link from 'next/link'
+import { getAuthHeaders } from '@/lib/utils/auth-headers'
 
 interface BgmItem {
   id: number
@@ -69,7 +70,7 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
   useEffect(() => {
     let cancelled = false
 
-    fetch(`/api/tasks/${taskId}/srt`)
+    fetch(`/api/tasks/${taskId}/srt`, { headers: getAuthHeaders() })
       .then((res) => (res.ok ? res.json() : null))
       .then(({ data }) => {
         if (cancelled || !data) return
@@ -90,7 +91,7 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/bgm')
+    fetch('/api/bgm', { headers: getAuthHeaders() })
       .then((res) => (res.ok ? res.json() : null))
       .then(({ data } = {}) => {
         if (!cancelled && data) setBgmList(data)
@@ -110,6 +111,7 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
 
       const res = await fetch('/api/bgm', {
         method: 'POST',
+        headers: getAuthHeaders(),
         body: formData,
       })
 
@@ -131,7 +133,7 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
   const handleDeleteBgm = async (id: number) => {
     stopPreview()
     try {
-      const res = await fetch(`/api/bgm/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/bgm/${id}`, { method: 'DELETE', headers: getAuthHeaders() })
       if (res.ok) {
         setBgmList((prev) => prev.filter((bgm) => bgm.id !== id))
         if (selectedBgmId === id) {
@@ -215,13 +217,13 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
     abortControllerRef.current = abortController
 
     try {
-      const videoRes = await fetch(`/api/tasks/${taskId}/video`)
+      const videoRes = await fetch(`/api/tasks/${taskId}/video`, { headers: getAuthHeaders() })
       const videoBlob = await videoRes.blob()
       const videoBlobUrl = URL.createObjectURL(videoBlob)
 
       let bgmBlobUrl: string | undefined
       if (selectedBgmId) {
-        const bgmRes = await fetch(`/api/bgm/${selectedBgmId}/file`)
+        const bgmRes = await fetch(`/api/bgm/${selectedBgmId}/file`, { headers: getAuthHeaders() })
         const bgmBlob = await bgmRes.blob()
         bgmBlobUrl = URL.createObjectURL(bgmBlob)
       }

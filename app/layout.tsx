@@ -2,6 +2,7 @@ import { Geist_Mono, Inter } from "next/font/google"
 
 import "./globals.css"
 import 'react-photo-view/dist/react-photo-view.css';
+import { AuthProvider } from "@/components/common/auth-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -31,8 +32,10 @@ export default function RootLayout({
       <body>
         <ThemeProvider>
           <TooltipProvider>
-            {children}
-            <Toaster position="top-right" />
+            <AuthProvider>
+              {children}
+              <Toaster position="top-right" />
+            </AuthProvider>
           </TooltipProvider>
         </ThemeProvider>
       </body>
