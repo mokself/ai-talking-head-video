@@ -105,7 +105,11 @@ async function execute() {
 
         // 提交新任务到队列
         if (complete) {
+try {
           await taskCreate()
+} catch(error) {
+            logError("提交任务到队列失败", error)
+          }
         }
       }
     }
