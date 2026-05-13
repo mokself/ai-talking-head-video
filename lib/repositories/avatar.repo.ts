@@ -1,19 +1,11 @@
 import "server-only"
 
-import type { PoolConnection, RowDataPacket } from "mysql2/promise"
+import { BitLike, bitToBoolean, type AvatarRecord } from "@/lib/db/types"
+import { bool, getSql } from "../db/postgres"
 
-import { dbExecute, dbQuery } from "@/lib/db/mysql"
-import { bitToBoolean, type AvatarRecord } from "@/lib/db/types"
-
-const avatarBaseFields = `
-  id,
-  name,
-  avatar_path,
-  voice_path,
-  enable,
-  create_time,
-  COALESCE(deleted, b'0') AS deleted
-`
+const avatarBaseFieldList: (keyof AvatarRecord)[] = [
+  'id', 'name', 'avatar_path', 'voice_path', 'enable', 'create_time', 'deleted'
+]
 
 export interface AvatarRepo {
   id: number
@@ -23,12 +15,6 @@ export interface AvatarRepo {
   enable: boolean
   deleted: boolean
   createTime: string
-}
-
-type AvatarRow = RowDataPacket & AvatarRecord
-
-type AvatarCountRow = RowDataPacket & {
-  total: number
 }
 
 export async function listAvatars({
@@ -41,35 +27,28 @@ export async function listAvatars({
   enable?: boolean
 }) {
   const offset = (page - 1) * pageSize
-  const filters = ["COALESCE(deleted, b'0') = b'0'"]
-  const values: Array<number> = []
 
-  if (enable !== undefined) {
-    filters.push("enable = ?")
-    values.push(enable ? 1 : 0)
-  }
-
-  const whereClause = filters.join(" AND ")
-  const [rows, countRows] = await Promise.all([
-    dbQuery<AvatarRow[]>(
-      `
-        SELECT ${avatarBaseFields}
-        FROM avatar
-        WHERE ${whereClause}
-        ORDER BY id DESC
-        LIMIT ? OFFSET ?
+  const sql = getSql()
+  const [rows, countRows] = await sql.transaction(
+    [
+      sql`
+        SELECT ${sql.unsafe(avatarBaseFieldList.join(", "))}
+        FROM avatar 
+        WHERE enable = ${bool(enable, true)} AND deleted = false
+        ORDER BY id DESC 
+        LIMIT ${pageSize} OFFSET ${offset}
       `,
-      [...values, pageSize, offset]
-    ),
-    dbQuery<AvatarCountRow[]>(
-      `
+      sql`
         SELECT COUNT(*) AS total
         FROM avatar
-        WHERE ${whereClause}
+        WHERE enable = ${bool(enable, true)} AND deleted = false
       `,
-      values
-    ),
-  ])
+    ],
+    { 
+      isolationLevel: "RepeatableRead",
+      readOnly: true,
+    }
+  )
 
   const total = Number(countRows[0]?.total ?? 0)
 
@@ -79,28 +58,10 @@ export async function listAvatars({
   }
 }
 
-export async function getAvatarById(id: number, connection?: PoolConnection) {
-  const [rows] = connection
-    ? await connection.query<AvatarRow[]>(
-        `
-          SELECT ${avatarBaseFields}
-          FROM avatar
-          WHERE id = ?
-          LIMIT 1
-        `,
-        [id]
-      )
-    : [await dbQuery<AvatarRow[]>(
-        `
-          SELECT ${avatarBaseFields}
-          FROM avatar
-          WHERE id = ?
-          LIMIT 1
-        `,
-        [id]
-      )]
-
-  return rows[0] ? mapAvatar(rows[0]) : null
+export async function getAvatarById(id: number) {
+  const sql = getSql()
+  const [row] = await sql`SELECT ${sql.unsafe(avatarBaseFieldList.join(", "))} FROM avatar WHERE id = ${id} LIMIT 1`
+  return row && mapAvatar(row)
 }
 
 export async function createAvatar(input: {
@@ -109,15 +70,12 @@ export async function createAvatar(input: {
   voicePath: string
   enable: boolean
 }) {
-  const result = await dbExecute(
-    `
-      INSERT INTO avatar (name, avatar_path, voice_path, enable)
-      VALUES (?, ?, ?, ?)
-    `,
-    [input.name, input.avatarPath, input.voicePath, input.enable ? 1 : 0]
-  )
-
-  return getAvatarById(result.insertId)
+  const [result] = await getSql()`
+    INSERT INTO avatar (name, avatar_path, voice_path, enable)
+    VALUES (${input.name}, ${input.avatarPath}, ${input.voicePath}, ${input.enable})
+    RETURNING id
+  `
+  return getAvatarById(result.id)
 }
 
 export async function updateAvatar(
@@ -125,26 +83,27 @@ export async function updateAvatar(
   input: Partial<AvatarRepo>
 ) {
   const updates: string[] = []
-  const values: Array<string | number> = []
+  const values: Array<string | number | boolean> = []
+  let paramIndex = 1
 
   if (input.name !== undefined) {
-    updates.push("name = ?")
+    updates.push(`name = $${paramIndex++}`)
     values.push(input.name)
   }
 
   if (input.avatarPath !== undefined) {
-    updates.push("avatar_path = ?")
+    updates.push(`avatar_path = $${paramIndex++}`)
     values.push(input.avatarPath)
   }
 
   if (input.voicePath !== undefined) {
-    updates.push("voice_path = ?")
+    updates.push(`voice_path = $${paramIndex++}`)
     values.push(input.voicePath)
   }
 
   if (input.enable !== undefined) {
-    updates.push("enable = ?")
-    values.push(input.enable ? 1 : 0)
+    updates.push(`enable = $${paramIndex++}`)
+    values.push(input.enable)
   }
 
   if (updates.length === 0) {
@@ -153,37 +112,31 @@ export async function updateAvatar(
 
   values.push(id)
 
-  await dbExecute(
-    `
-      UPDATE avatar
-      SET ${updates.join(", ")}
-      WHERE id = ?
-    `,
-    values
-  )
+  await getSql().query(`
+    UPDATE avatar
+    SET ${updates.join(", ")}
+    WHERE id = $${paramIndex}
+  `, values)
 
   return getAvatarById(id)
 }
 
 export async function softDeleteAvatar(id: number) {
-  await dbExecute(
-    `
-      UPDATE avatar
-      SET deleted = b'1'
-      WHERE id = ?
-    `,
-    [id]
-  )
+  await getSql()`
+    UPDATE avatar
+    SET deleted = true
+    WHERE id = ${id}
+   `
 }
 
-function mapAvatar(row: AvatarRow): AvatarRepo {
+function mapAvatar(row: Record<string, unknown>): AvatarRepo {
   return {
-    id: row.id,
-    name: row.name,
-    avatarPath: row.avatar_path,
-    voicePath: row.voice_path,
-    enable: bitToBoolean(row.enable),
-    deleted: bitToBoolean(row.deleted ?? 0),
-    createTime: row.create_time,
+    id: row.id as number,
+    name: row.name as string,
+    avatarPath: row.avatar_path as string,
+    voicePath: row.voice_path as string,
+    enable: bitToBoolean(row.enable as BitLike),
+    deleted: bitToBoolean(row.deleted as BitLike),
+    createTime: row.create_time as string,
   }
 }

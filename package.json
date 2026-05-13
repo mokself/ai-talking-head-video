@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.1.0",
     "@remotion/bundler": "^4.0.459",
     "@remotion/cli": "^4.0.459",
     "@remotion/compositor-win32-x64-msvc": "^4.0.459",

@@ -1,16 +1,16 @@
 import "server-only"
 
-import type { PoolConnection, RowDataPacket } from "mysql2/promise"
+import { bitToBoolean } from "@/lib/db/types"
+import { getSql } from "../db/postgres"
+import { Client } from "@neondatabase/serverless"
 
-import { dbExecute, dbQuery } from "@/lib/db/mysql"
-import { bitToBoolean, type GenTaskRecord, type TaskListItem } from "@/lib/db/types"
 
-type GenTaskRow = RowDataPacket & GenTaskRecord
-
-type TaskListRow = RowDataPacket & TaskListItem
-
-type TaskCountRow = RowDataPacket & {
-  total: number
+type GenTaskRepo = {
+  id: number
+  avatarId: number
+  scriptId: number
+  taskId: number
+  createTime: string
 }
 
 export async function createGenTask(
@@ -19,29 +19,23 @@ export async function createGenTask(
     scriptId: number
     taskId: number
   },
-  connection?: PoolConnection
+  client?: Client
 ) {
-  if (connection) {
-    const [result] = await connection.execute(
-      `
-        INSERT INTO gen_task (avatar_id, script_id, task_id)
-        VALUES (?, ?, ?)
-      `,
-      [input.avatarId, input.scriptId, input.taskId]
-    )
-
-    return (result as { insertId: number }).insertId
+  const sql = `
+    INSERT INTO gen_task (avatar_id, script_id, task_id)
+    VALUES (${input.avatarId}, ${input.scriptId}, ${input.taskId})
+    RETURNING id
+  `
+  let id: number
+  if (client) {
+    const res = await client.query(sql)
+    id = res.rows[0].id
+  } else {
+    const [result] = await getSql().query(sql)
+    id = result.id
   }
 
-  const result = await dbExecute(
-    `
-      INSERT INTO gen_task (avatar_id, script_id, task_id)
-      VALUES (?, ?, ?)
-    `,
-    [input.avatarId, input.scriptId, input.taskId]
-  )
-
-  return result.insertId
+  return id
 }
 
 export async function listTaskRecords({
@@ -52,9 +46,10 @@ export async function listTaskRecords({
   pageSize: number
 }) {
   const offset = (page - 1) * pageSize
-  const [rows, countRows] = await Promise.all([
-    dbQuery<TaskListRow[]>(
-      `
+  const sql = getSql()
+  const [rows, [countRow]] = await sql.transaction(
+    [
+      sql`
         SELECT
           gt.id AS gen_task_id,
           gt.avatar_id,
@@ -75,19 +70,20 @@ export async function listTaskRecords({
         LEFT JOIN video_script vs ON vs.id = gt.script_id
         LEFT JOIN runninghub_task rt ON rt.id = gt.task_id
         ORDER BY gt.id DESC
-        LIMIT ? OFFSET ?
+        LIMIT ${pageSize} OFFSET ${offset}
       `,
-      [pageSize, offset]
-    ),
-    dbQuery<TaskCountRow[]>(
-      `
+      sql`
         SELECT COUNT(*) AS total
         FROM gen_task
       `
-    ),
-  ])
+    ],
+    {
+      isolationLevel: "RepeatableRead",
+      readOnly: true,
+    }
+  )
 
-  const total = Number(countRows[0]?.total ?? 0)
+  const total = Number(countRow.total ?? 0)
 
   return {
     data: rows.map((row) => ({
@@ -111,15 +107,22 @@ export async function listTaskRecords({
 }
 
 export async function getGenTaskById(id: number) {
-  const rows = await dbQuery<GenTaskRow[]>(
-    `
-      SELECT id, avatar_id, script_id, task_id, create_time
-      FROM gen_task
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [id]
-  )
+  const [row] = await getSql()`
+    SELECT id, avatar_id, script_id, task_id, create_time
+    FROM gen_task
+    WHERE id = ${id}
+    LIMIT 1
+  `
 
-  return rows[0] ?? null
+  return row && mapGenTask(row)
+}
+
+function mapGenTask(row: Record<string, unknown>): GenTaskRepo {
+  return {
+    id: row.id as number,
+    avatarId: row.avatar_id as number,
+    scriptId: row.script_id as number,
+    taskId: row.task_id as number,
+    createTime: row.create_time as string,
+  }
 }

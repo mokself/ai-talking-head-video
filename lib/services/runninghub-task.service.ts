@@ -3,14 +3,12 @@ import "server-only"
 import fs from "node:fs/promises"
 import https from "node:https"
 import path from "node:path"
-import type { PoolConnection } from "mysql2/promise"
 
-import { withTransaction } from "@/lib/db/mysql"
-import { getRunninghubTaskById, insertRunninghubTask, RunninghubTaskRepo } from "@/lib/repositories/runninghub.repo"
+import {insertRunninghubTask, RunninghubTaskRepo } from "@/lib/repositories/runninghub.repo"
 import { markScriptAsUsed, ScriptRepo } from "@/lib/repositories/script.repo"
 import { AvatarRepo } from "@/lib/repositories/avatar.repo"
 import { createGenTask } from "@/lib/repositories/task.repo"
-import { downloadFile } from "../utils/download-file"
+import { getClient } from "@/lib/db/postgres"
 
 export async function createRunningHubTask(avatar: AvatarRepo, script: ScriptRepo) {
   const avatarUrl = await uploadFile(avatar.avatarPath)
@@ -41,19 +39,27 @@ export async function createRunningHubTask(avatar: AvatarRepo, script: ScriptRep
     // instanceType: "plus",
   })
 
-  const taskId = await withTransaction(async (connection: PoolConnection) => {
-    const runninghubTask = await insertRunninghubTask(process.env.WORKFLOW_ID!, requestBody, connection)
+  const client = getClient()
+  await client.connect()
+  try {
+    await client.query("BEGIN")
+    const runninghubTask = await insertRunninghubTask(process.env.WORKFLOW_ID!, requestBody, client)
 
     if (!runninghubTask) {
       throw new Error("创建 RunningHub 任务记录失败")
     }
 
-    await createGenTask({ avatarId: avatar.id, scriptId: script.id, taskId: runninghubTask.id }, connection)
-    await markScriptAsUsed(script.id, avatar.id, connection)
-    return runninghubTask.id
-  })
+    await createGenTask({ avatarId: avatar.id, scriptId: script.id, taskId: runninghubTask.id }, client)
+    await markScriptAsUsed(script.id, avatar.id, client)
 
-  return taskId
+    await client.query("COMMIT")
+    return runninghubTask.id
+  } catch (error) {
+    await client.query("ROLLBACK")
+    throw error
+  } finally {
+    await client.end()
+  }
 }
 
 async function uploadFile(filePath: string) {

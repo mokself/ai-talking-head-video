@@ -1,9 +1,8 @@
 import "server-only"
 
-import type { PoolConnection, RowDataPacket } from "mysql2/promise"
-
-import { dbExecute, dbQuery } from "@/lib/db/mysql"
-import { bitToBoolean, type VideoScriptRecord } from "@/lib/db/types"
+import { BitLike, bitToBoolean } from "@/lib/db/types"
+import { getSql } from "../db/postgres"
+import { Client } from "@neondatabase/serverless"
 
 export interface ScriptRepo {
   id: number
@@ -12,12 +11,6 @@ export interface ScriptRepo {
   usedAvatarId: number | null
   avatarName: string | null
   createTime: string
-}
-
-type ScriptRow = RowDataPacket & VideoScriptRecord
-
-type ScriptCountRow = RowDataPacket & {
-  total: number
 }
 
 export async function listScripts({
@@ -30,28 +23,32 @@ export async function listScripts({
   pageSize: number
 }) {
   const offset = (page - 1) * pageSize
-  const [rows, countRows] = await Promise.all([
-    dbQuery<ScriptRow[]>(
-      `
+  const sql = getSql()
+
+  const whereClause = used === null ? sql`` : sql`WHERE used = ${used}`
+
+  const [rows, [countRow]] = await sql.transaction(
+    [
+      sql`
         SELECT id, content, used, used_avatar_id, create_time
         FROM video_script
-        ${used === null ? "" : "WHERE used = ?"}
+        ${whereClause}
         ORDER BY id DESC
-        LIMIT ? OFFSET ?
+        LIMIT ${pageSize} OFFSET ${offset}
       `,
-      [...(used !== null ? [used] : []), pageSize, offset]
-    ),
-    dbQuery<ScriptCountRow[]>(
-      `
+      sql`
         SELECT COUNT(*) AS total
         FROM video_script
-        ${used === null ? "" : "WHERE used = ?"}
+        ${whereClause}
       `,
-      [...(used !== null ? [used] : [])]
-    ),
-  ])
+    ],
+    {
+      isolationLevel: "RepeatableRead",
+      readOnly: true,
+    }
+  )
 
-  const total = Number(countRows[0]?.total ?? 0)
+  const total = Number(countRow.total ?? 0)
 
   return {
     data: rows.map(mapScript),
@@ -69,29 +66,33 @@ export async function listScriptUsers({
   pageSize: number
 }) {
   const offset = (page - 1) * pageSize
-  const [rows, countRows] = await Promise.all([
-    dbQuery<ScriptRow[]>(
-      `
-        SELECT vs.id, vs.content, vs.used, vs.used_avatar_id, a.name AS avatar_name, vs.create_time
+  const sql = getSql()
+
+  const whereClause = used === null ? sql`` : sql`WHERE used = ${used}`
+
+  const [rows, [countRow]] = await sql.transaction(
+    [
+      sql`
+        SELECT vs.id, vs.content, vs.used, vs.used_avatar_id, vs.create_time, a.name AS avatar_name
         FROM video_script vs
         LEFT JOIN avatar a ON a.id = vs.used_avatar_id
-        ${used === null ? "" : "WHERE vs.used = ?"}
-        ORDER BY vs.id DESC
-        LIMIT ? OFFSET ?
+        ${whereClause}
+        ORDER BY id DESC
+        LIMIT ${pageSize} OFFSET ${offset}
       `,
-      [...(used !== null ? [used] : []), pageSize, offset]
-    ),
-    dbQuery<ScriptCountRow[]>(
-      `
+      sql`
         SELECT COUNT(*) AS total
         FROM video_script
-        ${used === null ? "" : "WHERE used = ?"}
+        ${whereClause}
       `,
-      [...(used !== null ? [used] : [])]
-    ),
-  ])
+    ],
+    {
+      isolationLevel: "RepeatableRead",
+      readOnly: true,
+    }
+  )
 
-  const total = Number(countRows[0]?.total ?? 0)
+  const total = Number(countRow.total ?? 0)
 
   return {
     data: rows.map(mapScript),
@@ -99,95 +100,55 @@ export async function listScriptUsers({
   }
 }
 
-export async function getScriptById(id: number, connection?: PoolConnection) {
-  const [rows] = connection
-    ? await connection.query<ScriptRow[]>(
-        `
-          SELECT id, content, used, used_avatar_id, create_time
-          FROM video_script
-          WHERE id = ?
-          LIMIT 1
-        `,
-        [id]
-      )
-    : [await dbQuery<ScriptRow[]>(
-        `
-          SELECT id, content, used, used_avatar_id, create_time
-          FROM video_script
-          WHERE id = ?
-          LIMIT 1
-        `,
-        [id]
-      )]
+export async function getScriptById(id: number) {
+  const [row] = await getSql()`
+    SELECT id, content, used, used_avatar_id, create_time 
+    FROM video_script 
+    WHERE id = ${id} 
+    LIMIT 1
+  `
 
-  return rows[0] ? mapScript(rows[0]) : null
+  return row && mapScript(row)
 }
 
-export async function createScript(content: string, connection?: PoolConnection) {
-  if (connection) {
-    const [result] = await connection.execute(
-      `
-        INSERT INTO video_script (content)
-        VALUES (?)
-      `,
-      [content]
-    )
+export async function createScript(content: string) {
+  const [result] = await getSql()`
+    INSERT INTO video_script (content)
+    VALUES (${content})
+    RETURNING id
+  `
 
-    const insertId = (result as { insertId: number }).insertId
-    return getScriptById(insertId, connection)
-  }
-
-  const result = await dbExecute(
-    `
-      INSERT INTO video_script (content)
-      VALUES (?)
-    `,
-    [content]
-  )
-
-  return getScriptById(result.insertId)
+  return getScriptById(result.id)
 }
 
-export async function markScriptAsUsed(id: number, usedAvatarId: number, connection?: PoolConnection) {
-  if (connection) {
-    await connection.execute(
-      `
-        UPDATE video_script
-        SET used = b'1', used_avatar_id = ?
-        WHERE id = ?
-      `,
-      [usedAvatarId, id]
-    )
-    return
-  }
+export async function markScriptAsUsed(id: number, usedAvatarId: number, client?: Client) {
+  const sql = `
+    UPDATE video_script
+    SET used = true, used_avatar_id = ${usedAvatarId}
+    WHERE id = ${id}
+  `
 
-  await dbExecute(
-    `
-      UPDATE video_script
-      SET used = b'1', used_avatar_id = ?
-      WHERE id = ?
-    `,
-    [usedAvatarId, id]
-  )
+  if (client) {
+    await client.query(sql)
+  } else {
+    await getSql().query(sql)
+  }
 }
 
 export async function deleteScript(id: number) {
-  await dbExecute(
-    `
-      DELETE FROM video_script
-      WHERE id = ?
-    `,
-    [id]
-  )
+  await getSql()`
+    DELETE FROM video_script
+    WHERE id = ${id}
+  `
 }
 
-function mapScript(row: ScriptRow): ScriptRepo {
+function mapScript(row: Record<string, unknown>): ScriptRepo {
   return {
-    id: row.id,
-    content: row.content,
-    used: bitToBoolean(row.used),
-    usedAvatarId: row.used_avatar_id,
-    avatarName: row.avatar_name ?? null,
-    createTime: row.create_time,
+    id: row.id as number,
+    content: row.content as string,
+    used: bitToBoolean(row.used as BitLike),
+    usedAvatarId: row.used_avatar_id as number | null,
+    avatarName: row.avatar_name as string | null,
+    createTime: row.create_time as string,
   }
 }

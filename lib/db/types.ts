@@ -57,6 +57,15 @@ export type RunninghubTaskRecord = {
   create_time: string
 }
 
+export interface BgmRecord {
+  id: number
+  name: string
+  filePath: string
+  duration: number
+  fileSize: number
+  createTime: string
+}
+
 export type TaskListItem = {
   gen_task_id: number
   avatar_id: number

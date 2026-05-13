@@ -1,19 +1,9 @@
 import "server-only"
 
-import type { RowDataPacket } from "mysql2/promise"
+import { getSql } from "../db/postgres"
+import { BgmRecord } from "../db/types"
 
-import { dbExecute, dbQuery } from "@/lib/db/mysql"
-
-export interface BgmRecord {
-  id: number
-  name: string
-  filePath: string
-  duration: number
-  fileSize: number
-  createTime: string
-}
-
-type BgmRow = RowDataPacket & {
+type BgmRow = {
   id: number
   name: string
   file_path: string
@@ -22,50 +12,47 @@ type BgmRow = RowDataPacket & {
   create_time: string
 }
 
-const bgmBaseFields = `
-  id,
-  name,
-  file_path,
-  duration,
-  file_size,
-  create_time
-`
+const bgmBaseFields: (keyof BgmRow)[] = [
+  'id',
+  'name',
+  'file_path',
+  'duration',
+  'file_size',
+  'create_time'
+]
 
-function mapBgm(row: BgmRow): BgmRecord {
+function mapBgm(row: Record<string, unknown>): BgmRecord {
   return {
-    id: row.id,
-    name: row.name,
-    filePath: row.file_path,
-    duration: row.duration,
-    fileSize: row.file_size,
-    createTime: row.create_time,
+    id: row.id as number,
+    name: row.name as string,
+    filePath: row.file_path as string,
+    duration: row.duration as number,
+    fileSize: row.file_size as number,
+    createTime: row.create_time as string,
   }
 }
 
 export async function listBgm() {
-  const rows = await dbQuery<BgmRow[]>(
-    `
-      SELECT ${bgmBaseFields}
-      FROM bgm
-      ORDER BY id DESC
-    `
-  )
+  const sql = getSql()
+  const rows = await sql`
+    SELECT ${sql.unsafe(bgmBaseFields.join(", "))}
+    FROM bgm
+    ORDER BY id DESC
+  `
 
   return rows.map(mapBgm)
 }
 
 export async function getBgmById(id: number) {
-  const rows = await dbQuery<BgmRow[]>(
-    `
-      SELECT ${bgmBaseFields}
-      FROM bgm
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [id]
-  )
+  const sql = getSql()
+  const [row] = await sql`
+    SELECT ${sql.unsafe(bgmBaseFields.join(", "))}
+    FROM bgm
+    WHERE id = ${id}
+    LIMIT 1
+  `
 
-  return rows[0] ? mapBgm(rows[0]) : null
+  return row && mapBgm(row)
 }
 
 export async function createBgm(input: {
@@ -74,23 +61,18 @@ export async function createBgm(input: {
   duration?: number
   fileSize?: number
 }) {
-  const result = await dbExecute(
-    `
-      INSERT INTO bgm (name, file_path, duration, file_size)
-      VALUES (?, ?, ?, ?)
-    `,
-    [input.name, input.filePath, input.duration ?? 0, input.fileSize ?? 0]
-  )
+  const [result] = await getSql()`
+    INSERT INTO bgm (name, file_path, duration, file_size)
+    VALUES (${input.name}, ${input.filePath}, ${input.duration ?? 0}, ${input.fileSize ?? 0})
+    RETURNING id
+  `
 
-  return getBgmById(result.insertId)
+  return getBgmById(result.id)
 }
 
 export async function deleteBgm(id: number) {
-  await dbExecute(
-    `
-      DELETE FROM bgm
-      WHERE id = ?
-    `,
-    [id]
-  )
+  await getSql()`
+    DELETE FROM bgm
+    WHERE id = ${id}
+  `
 }
