@@ -155,6 +155,7 @@ export async function cancelRunninghubTask(taskId: string) {
   const headers = {
     Host: "www.runninghub.cn",
     Authorization: `Bearer ${process.env.API_KEY}`,
+    "Content-Type": "application/json"
   }
   const requestBody = {
     apiKey: process.env.API_KEY,
