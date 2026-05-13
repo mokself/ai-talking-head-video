@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server"
 import logger from "./lib/utils/logger"
 import { verifyToken } from "./lib/utils/token"
 
-const MEDIA_PATHS = [/\/api\/avatars\/[^/]+\/image/, /\/api\/avatars\/[^/]+\/voice/, /\/api\/tasks\/[^/]+\/video/]
+const MEDIA_PATHS = [/\/api\/avatars\/[^/]+\/image/, /\/api\/avatars\/[^/]+\/voice/, /\/api\/tasks\/[^/]+\/video/, /\/api\/bgm\/[^/]+\/file/]
 const AUTH_EXEMPT_PATHS = [/\/api\/auth\//]
 
 export async function proxy(request: NextRequest) {
