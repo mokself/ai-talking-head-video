@@ -9,6 +9,7 @@ import { markScriptAsUsed, ScriptRepo } from "@/lib/repositories/script.repo"
 import { AvatarRepo } from "@/lib/repositories/avatar.repo"
 import { createGenTask } from "@/lib/repositories/task.repo"
 import { getClient } from "@/lib/db/postgres"
+import { downloadToTemp } from "@/lib/utils/cos"
 
 export async function createRunningHubTask(avatar: AvatarRepo, script: ScriptRepo) {
   const avatarUrl = await uploadFile(avatar.avatarPath)
@@ -62,13 +63,18 @@ export async function createRunningHubTask(avatar: AvatarRepo, script: ScriptRep
   }
 }
 
-async function uploadFile(filePath: string) {
+async function uploadFile(cosKey: string) {
   const url = "https://www.runninghub.cn/openapi/v2/media/upload/binary"
   const headers = {
     Authorization: `Bearer ${process.env.API_KEY}`,
   }
-  const fileBuffer = await fs.readFile(filePath)
-  const fileName = path.basename(filePath)
+  // 从 COS 下载到临时文件
+  const { getSignedUrl } = await import("@/lib/utils/cos")
+  const signedUrl = await getSignedUrl(cosKey)
+  const ext = path.extname(cosKey)
+  const tempFile = await downloadToTemp(signedUrl, ext)
+  const fileBuffer = await fs.readFile(tempFile)
+  const fileName = path.basename(cosKey)
   const file = new File([fileBuffer], fileName, { type: "application/octet-stream" })
 
   const formData = new FormData()

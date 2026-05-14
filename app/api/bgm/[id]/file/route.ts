@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { getBgmById } from "@/lib/repositories/bgm.repo"
-import { createLocalMediaResponse } from "@/lib/utils/media"
+import { createCOSMediaResponse } from "@/lib/utils/media"
 import { ApiError, getErrorMessage } from "@/lib/utils/api"
 import logger from "@/lib/utils/logger"
 
@@ -10,7 +10,7 @@ const paramsSchema = z.object({
 })
 
 export async function GET(
-  request: Request,
+  _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -21,7 +21,7 @@ export async function GET(
       throw new ApiError("BGM 不存在", 404)
     }
 
-    return createLocalMediaResponse(request, bgm.filePath)
+    return createCOSMediaResponse(bgm.filePath)
   } catch (error) {
     logger.error("GET /api/bgm/[id]/file error:", error)
     const { status, message } = getErrorMessage(error)

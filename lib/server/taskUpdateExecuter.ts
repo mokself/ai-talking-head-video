@@ -2,7 +2,7 @@ import "server-only"
 
 import fs from "node:fs/promises"
 import { listNotCompleted, listNotCreated, updateRunninghubTask, RunninghubTaskRepo } from "@/lib/repositories/runninghub.repo"
-import { downloadFile } from "@/lib/utils/download-file"
+import { uploadToCos, downloadToTemp } from "@/lib/utils/cos"
 import logger from "../utils/logger"
 
 declare global {
@@ -69,20 +69,22 @@ async function execute() {
         continue
       }
 
-      // 下载生成视频到本地
-      let savePath: string | null = null
+      // 下载生成视频并上传到 COS
+      let cosKey: string | null = null
       if (result.status === "SUCCESS" && result.results) {
         for (const output of result.results) {
           if (output.nodeId === "131") {
             const today = new Date().toISOString().split("T")[0]
-            savePath = `${process.env.OUTPUT_PATH}/${today}/${task.id}.${output.outputType}`
-            await fs.mkdir(`${process.env.OUTPUT_PATH}/${today}`, { recursive: true })
-            await downloadFile(output.url, savePath)
-            log(`任务[${task.id}]视频已保存到：[${savePath}]`)
+            const extension = output.outputType || "mp4"
+            const tempFile = await downloadToTemp(output.url, `.${extension}`)
+            cosKey = `videos/${today}/${task.id}.${extension}`
+            const buffer = await fs.readFile(tempFile)
+            await uploadToCos(cosKey, buffer)
+            log(`任务[${task.id}]视频已上传到 COS：[${cosKey}]`)
             break
           }
         }
-        if (!savePath) {
+        if (!cosKey) {
           throw new Error("找不到生成视频输出")
         }
       }
@@ -98,16 +100,16 @@ async function execute() {
           updateData.resultBody = JSON.stringify(result)
         }
         if (result.status === "SUCCESS") {
-          updateData.outputPath = savePath
+          updateData.outputPath = cosKey
         }
         await updateRunninghubTask(task.id, updateData)
         log(`任务[${task.id}]已完成，任务状态：[${result.status}]`)
 
         // 提交新任务到队列
         if (complete) {
-try {
-          await taskCreate()
-} catch(error) {
+          try {
+            await taskCreate()
+          } catch(error) {
             logError("提交任务到队列失败", error)
           }
         }

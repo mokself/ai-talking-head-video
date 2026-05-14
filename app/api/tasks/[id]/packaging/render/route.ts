@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
-import path from "node:path"
 import { randomUUID } from "node:crypto"
 
 import { getRunninghubTaskById } from "@/lib/repositories/runninghub.repo"
@@ -71,7 +70,7 @@ export async function POST(
     }
 
     const outputFileName = `video-${params.id}-${randomUUID()}.mp4`
-    const outputPath = path.join(process.env.PACKAGING_OUTPUT_PATH || process.cwd(), outputFileName)
+    const outputCosKey = `packaging/${outputFileName}`
 
     let bgmOptions = undefined
     if (body.bgm) {
@@ -80,7 +79,7 @@ export async function POST(
         throw new ApiError("BGM 不存在", 404)
       }
       bgmOptions = {
-        path: bgm.filePath,
+        cosKey: bgm.filePath,
         volume: body.bgm.volume,
         fadeIn: body.bgm.fadeIn,
         fadeOut: body.bgm.fadeOut,
@@ -88,10 +87,10 @@ export async function POST(
     }
 
     await renderVideoWithSubtitles({
-      videoPath: rhTask.outputPath,
+      videoCosKey: rhTask.outputPath,
       srtContent: body.srtContent,
       style: body.style,
-      outputPath,
+      outputCosKey,
       bgm: bgmOptions,
       customFont: body.customFont,
     })

@@ -2,12 +2,12 @@ import { getAvatarById } from "@/lib/repositories/avatar.repo"
 import { NextResponse } from "next/server"
 
 import { getErrorMessage } from "@/lib/utils/api"
-import { createLocalMediaResponse } from "@/lib/utils/media"
+import { createCOSMediaResponse } from "@/lib/utils/media"
 import { avatarIdSchema } from "@/lib/validations/avatar.schema"
 import logger from "@/lib/utils/logger"
 
 export async function GET(
-  request: Request,
+  _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -18,7 +18,7 @@ export async function GET(
       return NextResponse.json({ message: "数字人不存在" }, { status: 404 })
     }
 
-    return createLocalMediaResponse(request, avatar.voicePath)
+    return createCOSMediaResponse(avatar.voicePath)
   } catch (error) {
     logger.error("GET /api/avatars/[id]/voice error:", error)
     const { status, message } = getErrorMessage(error)

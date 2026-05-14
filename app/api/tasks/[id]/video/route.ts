@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { getRunninghubTaskById } from "@/lib/repositories/runninghub.repo"
 import { getErrorMessage } from "@/lib/utils/api"
-import { createLocalMediaResponse } from "@/lib/utils/media"
+import { createCOSMediaResponse } from "@/lib/utils/media"
 import logger from "@/lib/utils/logger"
 
 const paramsSchema = z.object({
@@ -22,7 +22,7 @@ export async function GET(
       return NextResponse.json({ message: "视频不存在" }, { status: 404 })
     }
 
-    return createLocalMediaResponse(request, task.outputPath)
+    return createCOSMediaResponse(task.outputPath)
   } catch (error) {
     logger.error("GET /api/tasks/[id]/video error:", error)
     const { status, message } = getErrorMessage(error)

@@ -1,5 +1,5 @@
 import { getAvatarById } from "@/lib/repositories/avatar.repo"
-import { createLocalMediaResponse } from "@/lib/utils/media"
+import { createCOSMediaResponse } from "@/lib/utils/media"
 import { getErrorMessage } from "@/lib/utils/api"
 import { avatarIdSchema } from "@/lib/validations/avatar.schema"
 import { NextResponse } from "next/server"
@@ -17,7 +17,7 @@ export async function GET(
       return NextResponse.json({ message: "数字人不存在" }, { status: 404 })
     }
 
-    return createLocalMediaResponse(request, avatar.avatarPath)
+    return createCOSMediaResponse(avatar.avatarPath)
   } catch (error) {
     logger.error("GET /api/avatars/[id]/image error:", error)
     const { status, message } = getErrorMessage(error)

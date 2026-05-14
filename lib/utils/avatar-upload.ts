@@ -1,11 +1,9 @@
-import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
 
 import { ApiError } from "@/lib/utils/api"
+import { uploadToCos } from "@/lib/utils/cos"
 
-const IMAGE_UPLOAD_DIR = process.env.AVATAR_PATH || process.cwd()
-const VOICE_UPLOAD_DIR = process.env.VOICE_PATH || process.cwd()
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
 const MAX_VOICE_SIZE = 20 * 1024 * 1024
 
@@ -14,10 +12,10 @@ const imageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp"])
 const voiceMimeTypes = new Set(["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/ogg", "audio/x-m4a"])
 const voiceExtensions = new Set([".mp3", ".wav", ".m4a", ".ogg"])
 
-export async function saveAvatarImageFile(file: File, dirPefix = "") {
+export async function saveAvatarImageFile(file: File, dirPrefix = "") {
   return saveUploadedFile({
     file,
-    directory: path.join(IMAGE_UPLOAD_DIR, dirPefix),
+    cosPrefix: `avatars/${dirPrefix}`,
     mimeTypes: imageMimeTypes,
     extensions: imageExtensions,
     maxSize: MAX_IMAGE_SIZE,
@@ -25,10 +23,10 @@ export async function saveAvatarImageFile(file: File, dirPefix = "") {
   })
 }
 
-export async function saveAvatarVoiceFile(file: File, dirPefix = "") {
+export async function saveAvatarVoiceFile(file: File, dirPrefix = "") {
   return saveUploadedFile({
     file,
-    directory: path.join(VOICE_UPLOAD_DIR, dirPefix),
+    cosPrefix: `voices/${dirPrefix}`,
     mimeTypes: voiceMimeTypes,
     extensions: voiceExtensions,
     maxSize: MAX_VOICE_SIZE,
@@ -38,7 +36,7 @@ export async function saveAvatarVoiceFile(file: File, dirPefix = "") {
 
 type SaveUploadedFileOptions = {
   file: File
-  directory: string
+  cosPrefix: string
   mimeTypes: Set<string>
   extensions: Set<string>
   maxSize: number
@@ -47,7 +45,7 @@ type SaveUploadedFileOptions = {
 
 async function saveUploadedFile({
   file,
-  directory,
+  cosPrefix,
   mimeTypes,
   extensions,
   maxSize,
@@ -55,16 +53,14 @@ async function saveUploadedFile({
 }: SaveUploadedFileOptions) {
   validateUpload(file, mimeTypes, extensions, maxSize, fieldLabel)
 
-  await mkdir(directory, { recursive: true })
-
   const extension = path.extname(file.name).toLowerCase()
   const fileName = `${Date.now()}-${randomUUID()}${extension}`
-  const filePath = path.join(directory, fileName)
+  const cosKey = `${cosPrefix}/${fileName}`
   const buffer = Buffer.from(await file.arrayBuffer())
 
-  await writeFile(filePath, buffer)
+  await uploadToCos(cosKey, buffer)
 
-  return filePath
+  return cosKey
 }
 
 function validateUpload(

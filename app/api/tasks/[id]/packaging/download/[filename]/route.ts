@@ -1,7 +1,6 @@
 import { z } from "zod"
-import path from "node:path"
 
-import { createLocalMediaResponse } from "@/lib/utils/media"
+import { createCOSMediaResponse } from "@/lib/utils/media"
 import { getErrorMessage } from "@/lib/utils/api"
 import logger from "@/lib/utils/logger"
 
@@ -11,14 +10,14 @@ const paramsSchema = z.object({
 })
 
 export async function GET(
-  request: Request,
+  _request: Request,
   context: { params: Promise<{ id: string; filename: string }> }
 ) {
   try {
     const params = paramsSchema.parse(await context.params)
-    const filePath = path.join(process.env.PACKAGING_OUTPUT_PATH || process.cwd(), params.filename)
+    const cosKey = `packaging/${params.filename}`
 
-    return createLocalMediaResponse(request, filePath)
+    return createCOSMediaResponse(cosKey)
   } catch (error) {
     logger.error("GET /api/tasks/[id]/packaging/download/[filename] error:", error)
     const { status, message } = getErrorMessage(error)

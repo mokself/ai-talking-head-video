@@ -1,10 +1,9 @@
-import { mkdir, writeFile, unlink, stat } from "node:fs/promises"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
 
 import { ApiError } from "@/lib/utils/api"
+import { uploadToCos, deleteFromCos } from "@/lib/utils/cos"
 
-const BGM_UPLOAD_DIR = process.env.BGM_PATH || path.join(process.cwd(), "output", "bgm")
 const MAX_BGM_SIZE = 20 * 1024 * 1024
 
 const bgmMimeTypes = new Set([
@@ -38,37 +37,24 @@ export async function saveBgmFile(file: File) {
     throw new ApiError("BGM 格式不支持")
   }
 
-  await mkdir(BGM_UPLOAD_DIR, { recursive: true })
-
   const fileName = `${Date.now()}-${randomUUID()}${extension}`
-  const filePath = path.join(BGM_UPLOAD_DIR, fileName)
+  const cosKey = `bgm/${fileName}`
   const buffer = Buffer.from(await file.arrayBuffer())
 
-  await writeFile(filePath, buffer)
+  await uploadToCos(cosKey, buffer)
 
   return {
-    filePath,
+    filePath: cosKey,
     fileName,
     originalName: file.name,
     fileSize: file.size,
   }
 }
 
-export async function deleteBgmFile(filePath: string) {
+export async function deleteBgmFile(cosKey: string) {
   try {
-    await unlink(filePath)
+    await deleteFromCos(cosKey)
   } catch {
     // File may already be deleted
   }
 }
-
-export async function getBgmFileSize(filePath: string) {
-  try {
-    const fileStat = await stat(filePath)
-    return fileStat.size
-  } catch {
-    return 0
-  }
-}
-
-export { BGM_UPLOAD_DIR }

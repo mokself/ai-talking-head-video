@@ -1,26 +1,18 @@
 import "server-only"
 
 import crypto from "node:crypto"
-import path from "node:path"
-
-import { promises as fs } from "node:fs"
-import { spawn } from "node:child_process"
+import fs from "node:fs/promises"
 
 import { getRunninghubTaskById } from "@/lib/repositories/runninghub.repo"
 import { ApiError } from "@/lib/utils/api"
+import { getSignedUrl, downloadToTemp, uploadToCos } from "@/lib/utils/cos"
+import { spawn } from "node:child_process"
+import path from "node:path"
+import os from "node:os"
 
-function buildCoverFilename(taskId: number, outputPath: string) {
+function buildCoverCosKey(taskId: number, outputPath: string) {
   const digest = crypto.createHash("sha1").update(outputPath).digest("hex").slice(0, 12)
-  return `${taskId}-${digest}.jpg`
-}
-
-async function fileExists(filePath: string) {
-  try {
-    await fs.access(filePath)
-    return true
-  } catch {
-    return false
-  }
+  return `covers/${taskId}-${digest}.jpg`
 }
 
 async function runFfmpeg(inputPath: string, outputPath: string) {
@@ -65,15 +57,21 @@ export async function getTaskCoverPath(id: number) {
     throw new ApiError("任务尚未生成视频封面", 400)
   }
 
-  const coversDir = path.dirname(task.outputPath)
-  const filename = buildCoverFilename(id, task.outputPath)
-  const localPath = path.join(coversDir, filename)
+  const coverCosKey = buildCoverCosKey(id, task.outputPath)
 
-  if (await fileExists(localPath)) {
-    return localPath
-  }
+  // 从 COS 下载视频到临时文件
+  const videoSignedUrl = await getSignedUrl(task.outputPath)
+  const videoExt = path.extname(task.outputPath)
+  const localVideoPath = await downloadToTemp(videoSignedUrl, videoExt)
 
-  await runFfmpeg(task.outputPath, localPath)
+  // 用 ffmpeg 生成封面到临时文件
+  const tempCoverPath = path.join(os.tmpdir(), "ai-video-cos", `${crypto.randomUUID()}.jpg`)
+  await fs.mkdir(path.dirname(tempCoverPath), { recursive: true })
+  await runFfmpeg(localVideoPath, tempCoverPath)
 
-  return localPath
+  // 上传封面到 COS
+  const coverBuffer = await fs.readFile(tempCoverPath)
+  await uploadToCos(coverCosKey, coverBuffer)
+
+  return coverCosKey
 }

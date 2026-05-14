@@ -1,15 +1,15 @@
 import "server-only"
 
 import path from "node:path"
-import os from "node:os"
 import { pathToFileURL } from "node:url"
-import { mkdir } from "node:fs/promises"
 import { bundle } from "@remotion/bundler"
 import { renderMedia } from "@remotion/renderer"
 import type { SubtitleStyle, SRTEntry } from "@/subtitle-remotion/types"
+import { getSignedUrl, downloadToTemp, uploadToCos } from "@/lib/utils/cos"
+import fs from "node:fs/promises"
 
 interface BgmOptions {
-  path: string
+  cosKey: string
   volume: number
   fadeIn: number
   fadeOut: number
@@ -21,10 +21,10 @@ interface FontInfo {
 }
 
 interface RenderOptions {
-  videoPath: string
+  videoCosKey: string
   srtContent: string
   style: SubtitleStyle
-  outputPath: string
+  outputCosKey: string
   bgm?: BgmOptions
   customFont?: FontInfo
 }
@@ -44,10 +44,20 @@ async function getBundlePath(): Promise<string> {
 }
 
 export async function renderVideoWithSubtitles(options: RenderOptions): Promise<void> {
-  const { videoPath, srtContent, style, outputPath, bgm } = options
+  const { videoCosKey, srtContent, style, outputCosKey, bgm } = options
 
-  const outputDir = path.dirname(outputPath)
-  await mkdir(outputDir, { recursive: true })
+  // 从 COS 下载视频到临时文件
+  const videoSignedUrl = await getSignedUrl(videoCosKey)
+  const videoExt = path.extname(videoCosKey)
+  const localVideoPath = await downloadToTemp(videoSignedUrl, videoExt)
+
+  // 从 COS 下载 BGM 到临时文件（如果有）
+  let localBgmPath: string | undefined
+  if (bgm) {
+    const bgmSignedUrl = await getSignedUrl(bgm.cosKey)
+    const bgmExt = path.extname(bgm.cosKey)
+    localBgmPath = await downloadToTemp(bgmSignedUrl, bgmExt)
+  }
 
   const serveUrl = await getBundlePath()
 
@@ -56,11 +66,19 @@ export async function renderVideoWithSubtitles(options: RenderOptions): Promise<
   const lastEntry = subtitles[subtitles.length - 1]
   const durationInFrames = lastEntry ? Math.ceil(lastEntry.endTime) * 30 + 30 : 300
 
+  // 输出到临时文件
+  const tempOutputPath = path.join(
+    (await import("node:os")).tmpdir(),
+    "ai-video-cos",
+    `${(await import("node:crypto")).randomUUID()}.mp4`
+  )
+  await fs.mkdir(path.dirname(tempOutputPath), { recursive: true })
+
   const inputProps = {
-    videoSrc: pathToFileURL(videoPath).href,
+    videoSrc: pathToFileURL(localVideoPath).href,
     subtitles,
     style,
-    bgmSrc: bgm ? pathToFileURL(bgm.path).href : undefined,
+    bgmSrc: localBgmPath ? pathToFileURL(localBgmPath).href : undefined,
     bgmVolume: bgm?.volume ?? 50,
     bgmFadeIn: bgm?.fadeIn ?? 0,
     bgmFadeOut: bgm?.fadeOut ?? 0,
@@ -78,9 +96,13 @@ export async function renderVideoWithSubtitles(options: RenderOptions): Promise<
     },
     serveUrl,
     codec: "h264",
-    outputLocation: outputPath,
+    outputLocation: tempOutputPath,
     inputProps,
   })
+
+  // 上传渲染结果到 COS
+  const outputBuffer = await fs.readFile(tempOutputPath)
+  await uploadToCos(outputCosKey, outputBuffer)
 }
 
 function parseSRTSimple(srtContent: string): SRTEntry[] {
