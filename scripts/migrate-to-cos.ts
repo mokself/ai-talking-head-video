@@ -16,7 +16,8 @@ import path from "node:path"
 // 读取 .env 文件
 async function loadEnv() {
   try {
-    const envContent = await fs.readFile(path.resolve(".env"), "utf-8")
+    const envFile = process.env.ENV_FILE || ".env.production"
+    const envContent = await fs.readFile(path.resolve(envFile), "utf-8")
     for (const line of envContent.split("\n")) {
       const trimmed = line.trim()
       if (!trimmed || trimmed.startsWith("#")) continue
@@ -92,7 +93,7 @@ async function main() {
   for (const avatar of avatars) {
     console.log(`处理 avatar [${avatar.id}] ${avatar.name}`)
 
-    if (avatar.avatar_path && !avatar.avatar_path.includes("/")) {
+    if (avatar.avatar_path && avatar.avatar_path.includes("D:")) {
       // 本地路径，需要迁移
       const cosKey = localPathToCosKey(avatar.avatar_path as string, `avatars/${avatar.name}`)
       const ok = await uploadFileToCos(avatar.avatar_path as string, cosKey)
@@ -103,7 +104,7 @@ async function main() {
       console.log(`  avatar_path 已是 COS key: ${avatar.avatar_path}`)
     }
 
-    if (avatar.voice_path && !avatar.voice_path.includes("/")) {
+    if (avatar.voice_path && avatar.voice_path.includes("D:")) {
       const cosKey = localPathToCosKey(avatar.voice_path as string, `voices/${avatar.name}`)
       const ok = await uploadFileToCos(avatar.voice_path as string, cosKey)
       if (ok) {
@@ -120,7 +121,7 @@ async function main() {
   for (const task of tasks) {
     console.log(`处理 runninghub_task [${task.id}]`)
 
-    if (task.output_path && !task.output_path.includes("/")) {
+    if (task.output_path && task.output_path.includes("D:")) {
       const today = new Date().toISOString().split("T")[0]
       const ext = path.extname(task.output_path as string)
       const cosKey = `videos/${today}/${task.id}${ext}`
@@ -139,7 +140,7 @@ async function main() {
   for (const bgm of bgms) {
     console.log(`处理 bgm [${bgm.id}] ${bgm.name}`)
 
-    if (bgm.file_path && !bgm.file_path.includes("/")) {
+    if (bgm.file_path && bgm.file_path.includes("D:")) {
       const cosKey = localPathToCosKey(bgm.file_path as string, "bgm")
       const ok = await uploadFileToCos(bgm.file_path as string, cosKey)
       if (ok) {
