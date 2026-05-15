@@ -7,6 +7,7 @@ import { BotIcon, PencilIcon, PlusIcon } from "lucide-react"
 
 import type { AvatarItem } from "@/lib/types"
 import { authFetcher } from "@/lib/utils/auth-fetcher"
+import { useSignedUrl } from "@/lib/hooks/use-signed-url"
 import { AvatarFormDialog } from "@/components/avatars/avatar-form-dialog"
 import { DeleteAvatarDialog } from "@/components/avatars/delete-avatar-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -140,11 +141,7 @@ export function AvatarsClient() {
           {!isLoading && avatars.length > 0 ? (
             <>
               <div className="grid gap-4 xl:grid-cols-5">
-                {avatars.map((avatar) => {
-                  const imageUrl = `/api/avatars/${avatar.id}/image?v=${encodeURIComponent(avatar.avatarPath)}`
-                  const voiceUrl = `/api/avatars/${avatar.id}/voice?v=${encodeURIComponent(avatar.voicePath)}`
-
-                  return (
+                {avatars.map((avatar) => (
                     <Card key={avatar.id} size="sm">
                       <CardHeader className="border-b">
                         <div className="flex items-start justify-between gap-3">
@@ -164,30 +161,7 @@ export function AvatarsClient() {
                         </div>
                       </CardHeader>
                       <CardContent className="flex flex-col gap-4">
-                        <div>
-                          <div className="overflow-hidden rounded-md border bg-muted/30">
-                            <PhotoProvider>
-                              <PhotoView src={imageUrl}>
-                                <Image
-                                  src={imageUrl}
-                                  alt={avatar.name}
-                                  width={168}
-                                  height={168}
-                                  unoptimized
-                                  className="h-auto max-h-80 w-full object-cover"
-                                />
-                              </PhotoView>
-                            </PhotoProvider>
-                          </div>
-                          <audio
-                            key={voiceUrl}
-                            controls
-                            preload="metadata"
-                            className="mt-2 w-full"
-                          >
-                            <source src={voiceUrl} />
-                          </audio>
-                        </div>
+                        <AvatarMedia avatar={avatar} />
                         <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
                           <div className="flex flex-wrap justify-end gap-2">
                             <DeleteAvatarDialog
@@ -209,8 +183,7 @@ export function AvatarsClient() {
                         </div>
                       </CardContent>
                     </Card>
-                  )
-                })}
+                  ))}
               </div>
               <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm text-muted-foreground">
@@ -271,6 +244,38 @@ export function AvatarsClient() {
         onOpenChange={handleOpenChange}
         onSuccess={() => void refreshCurrentPage()}
       />
+    </div>
+  )
+}
+
+function AvatarMedia({ avatar }: { avatar: AvatarItem }) {
+  const { url: imageUrl } = useSignedUrl(avatar.avatarPath)
+  const { url: voiceUrl } = useSignedUrl(avatar.voicePath)
+
+  return (
+    <div>
+      <div className="overflow-hidden rounded-md border bg-muted/30">
+        <PhotoProvider>
+          <PhotoView src={imageUrl ?? "/placeholder.svg"}>
+            <Image
+              src={imageUrl ?? "/placeholder.svg"}
+              alt={avatar.name}
+              width={168}
+              height={168}
+              unoptimized
+              className="h-auto max-h-80 w-full object-cover"
+            />
+          </PhotoView>
+        </PhotoProvider>
+      </div>
+      <audio
+        key={voiceUrl}
+        controls
+        preload="metadata"
+        className="mt-2 w-full"
+      >
+        <source src={voiceUrl ?? undefined} />
+      </audio>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import os from "node:os"
 import { randomUUID } from "node:crypto"
+import { COS_SIGNED_URL_EXPIRES } from "@/lib/utils/consts"
 
 let cosClient: COS | null = null
 
@@ -61,7 +62,7 @@ export async function deleteFromCos(key: string): Promise<void> {
   })
 }
 
-export async function getSignedUrl(key: string, expires = 3600): Promise<string> {
+export async function getSignedUrl(key: string, expires = COS_SIGNED_URL_EXPIRES): Promise<string> {
   const client = getCosClient()
   const bucket = getBucket()
   const region = getRegion()

@@ -17,6 +17,7 @@ import { getAllFontOptions, BUILTIN_FONTS } from '@/subtitle-remotion/fonts'
 import type { SubtitleStyle, SRTEntry } from '@/subtitle-remotion/types'
 import Link from 'next/link'
 import { getAuthHeaders } from '@/lib/utils/auth-headers'
+import { useSignedUrl } from '@/lib/hooks/use-signed-url'
 
 interface BgmItem {
   id: number
@@ -28,6 +29,7 @@ interface BgmItem {
 
 interface PackagingClientProps {
   taskId: number
+  videoCosKey: string
 }
 
 const STORAGE_KEY = 'custom-subtitle-presets'
@@ -46,7 +48,7 @@ function saveCustomPresetsToStorage(presets: SubtitlePreset[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(presets))
 }
 
-export function PackagingClient({ taskId }: PackagingClientProps) {
+export function PackagingClient({ taskId, videoCosKey }: PackagingClientProps) {
   const [style, setStyle] = useState<SubtitleStyle>(DEFAULT_STYLE)
   const [subtitles, setSubtitles] = useState<SRTEntry[]>([])
   const [customPresets, setCustomPresets] = useState<SubtitlePreset[]>(loadCustomPresets)
@@ -66,6 +68,10 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
   const [previewPlaying, setPreviewPlaying] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const selectedBgm = bgmList.find((b) => b.id === selectedBgmId) ?? null
+  const { url: videoSignedUrl } = useSignedUrl(videoCosKey)
+  const { url: bgmSignedUrl } = useSignedUrl(selectedBgm?.filePath)
 
   useEffect(() => {
     let cancelled = false
@@ -154,9 +160,9 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
   }
 
   const startPreview = () => {
-    if (!selectedBgmId) return
+    if (!selectedBgmId || !bgmSignedUrl) return
     stopPreview()
-    const audio = new Audio(`/api/bgm/${selectedBgmId}/file`)
+    const audio = new Audio(bgmSignedUrl)
     audio.volume = bgmVolume / 100
     audio.addEventListener('ended', () => setPreviewPlaying(false))
     audio.play()
@@ -217,13 +223,14 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
     abortControllerRef.current = abortController
 
     try {
-      const videoRes = await fetch(`/api/tasks/${taskId}/video`, { headers: getAuthHeaders() })
+      if (!videoSignedUrl) return
+      const videoRes = await fetch(videoSignedUrl)
       const videoBlob = await videoRes.blob()
       const videoBlobUrl = URL.createObjectURL(videoBlob)
 
       let bgmBlobUrl: string | undefined
-      if (selectedBgmId) {
-        const bgmRes = await fetch(`/api/bgm/${selectedBgmId}/file`, { headers: getAuthHeaders() })
+      if (selectedBgm && bgmSignedUrl) {
+        const bgmRes = await fetch(bgmSignedUrl)
         const bgmBlob = await bgmRes.blob()
         bgmBlobUrl = URL.createObjectURL(bgmBlob)
       }
@@ -312,16 +319,16 @@ export function PackagingClient({ taskId }: PackagingClientProps) {
             <CardTitle>预览</CardTitle>
           </CardHeader>
           <CardContent className="flex-1 flex items-center justify-center bg-black rounded-b-lg p-4">
-            {loading ? (
+            {loading || !videoSignedUrl ? (
               <Loader2Icon className="animate-spin text-white" />
             ) : subtitles.length > 0 ? (
               <Player
                 component={SubtitleVideo as unknown as React.FC<Record<string, unknown>>}
                 inputProps={{
-                  videoSrc: `/api/tasks/${taskId}/video`,
+                  videoSrc: videoSignedUrl ?? '',
                   subtitles,
                   style,
-                  bgmSrc: selectedBgmId ? `/api/bgm/${selectedBgmId}/file` : undefined,
+                  bgmSrc: bgmSignedUrl ?? undefined,
                   bgmVolume,
                   customFont,
                 }}

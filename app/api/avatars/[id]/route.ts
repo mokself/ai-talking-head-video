@@ -23,11 +23,12 @@ export async function PATCH(
     const avatarFile = getOptionalFileField(formData, "avatarFile")
     const voiceFile = getOptionalFileField(formData, "voiceFile")
 
+    const afterName = name ?? current.name
     const input = avatarUpdateSchema.parse({
       ...(name !== undefined ? { name } : {}),
       ...(enable !== undefined ? { enable } : {}),
-      ...(avatarFile ? { avatarPath: await saveAvatarImageFile(avatarFile) } : {}),
-      ...(voiceFile ? { voicePath: await saveAvatarVoiceFile(voiceFile) } : {}),
+      ...(avatarFile ? { avatarPath: await saveAvatarImageFile(avatarFile, afterName) } : {}),
+      ...(voiceFile ? { voicePath: await saveAvatarVoiceFile(voiceFile, afterName) } : {}),
     })
 
     const data = await updateAvatar(params.id, input)

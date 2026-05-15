@@ -8,6 +8,7 @@ import { RefreshCcwIcon, VideoIcon, DownloadIcon, MoreVerticalIcon, XIcon, Capti
 
 import type { TaskItem } from "@/lib/types"
 import { authFetcher } from "@/lib/utils/auth-fetcher"
+import { useSignedUrl } from "@/lib/hooks/use-signed-url"
 import { TaskStatusBadge } from "@/components/common/task-status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -195,6 +196,7 @@ function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }
   const canPackaging = task.status === "SUCCESS" && Boolean(task.outputPath) && Boolean(task.runninghubId)
   const dropdownMenuShow = cancelable || canDownload || canPackaging
 
+  const { url: downloadUrl } = useSignedUrl(canDownload ? task.outputPath : null)
   const [cancelling, setCancelling] = useState(false)
   const handleCancel = async () => {
     if (cancelling || !task.runninghubId) return
@@ -244,7 +246,7 @@ function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }
                 ) : null}
                 {canDownload ? (
                   <DropdownMenuItem asChild>
-                    <a href={`/api/tasks/${task.runninghubId}/video`} download={`${task.avatarName ?? "video"}-${task.genTaskId}.mp4`}>
+                    <a href={downloadUrl ?? "#"} download={`${task.avatarName ?? "video"}-${task.genTaskId}.mp4`}>
                       <DownloadIcon />
                       下载
                     </a>
@@ -274,7 +276,8 @@ function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }
 
 function TaskMedia({ task }: { task: TaskItem }) {
   const canPlayVideo = task.status === "SUCCESS" && Boolean(task.outputPath)
-  const imageUrl = task.avatarId ? `/api/avatars/${task.avatarId}/image` : null
+  const { url: videoUrl } = useSignedUrl(canPlayVideo ? task.outputPath : null)
+  const { url: avatarUrl } = useSignedUrl(task.avatarPath)
   const alt = task.avatarName ? `${task.avatarName} 预览` : "任务预览"
 
   if (canPlayVideo) {
@@ -284,19 +287,19 @@ function TaskMedia({ task }: { task: TaskItem }) {
           controls
           preload="metadata"
           className="aspect-9/16 w-full bg-black object-cover"
-          src={`/api/tasks/${task.runninghubId}/video`}
+          src={videoUrl ?? undefined}
         />
       </div>
     )
   }
 
-  if (!imageUrl) {
+  if (!task.avatarPath) {
     return <div className="rounded-md border bg-muted/30 px-4 py-10 text-center text-sm text-muted-foreground">无预览</div>
   }
 
   return (
     <div className="overflow-hidden rounded-md border bg-muted/30">
-      <Image src={imageUrl} alt={alt} width={640} height={360} unoptimized className="aspect-9/16 w-full object-cover" />
+      <Image src={avatarUrl ?? "/placeholder.svg"} alt={alt} width={640} height={360} unoptimized className="aspect-9/16 w-full object-cover" />
     </div>
   )
 }

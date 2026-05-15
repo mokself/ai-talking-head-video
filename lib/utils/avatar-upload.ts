@@ -15,7 +15,7 @@ const voiceExtensions = new Set([".mp3", ".wav", ".m4a", ".ogg"])
 export async function saveAvatarImageFile(file: File, dirPrefix = "") {
   return saveUploadedFile({
     file,
-    cosPrefix: `avatars/${dirPrefix}`,
+    cosPrefix: `avatars${dirPrefix ? `/${dirPrefix}` : ''}`,
     mimeTypes: imageMimeTypes,
     extensions: imageExtensions,
     maxSize: MAX_IMAGE_SIZE,
@@ -26,7 +26,7 @@ export async function saveAvatarImageFile(file: File, dirPrefix = "") {
 export async function saveAvatarVoiceFile(file: File, dirPrefix = "") {
   return saveUploadedFile({
     file,
-    cosPrefix: `voices/${dirPrefix}`,
+    cosPrefix: `voices${dirPrefix ? `/${dirPrefix}` : ''}`,
     mimeTypes: voiceMimeTypes,
     extensions: voiceExtensions,
     maxSize: MAX_VOICE_SIZE,

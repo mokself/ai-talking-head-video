@@ -7,6 +7,7 @@ import { CheckIcon, ChevronDownIcon, Loader2Icon } from "lucide-react"
 
 import type { AvatarItem } from "@/lib/types"
 import { authFetcher } from "@/lib/utils/auth-fetcher"
+import { useSignedUrl } from "@/lib/hooks/use-signed-url"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -44,8 +45,24 @@ type SelectedAvatarSnapshot = Pick<AvatarItem, "id" | "name" | "avatarPath">
 
 const PAGE_SIZE = 8
 
-function getAvatarImageUrl(avatar: Pick<AvatarItem, "id" | "avatarPath">) {
-  return `/api/avatars/${avatar.id}/image?v=${encodeURIComponent(avatar.avatarPath)}`
+function AvatarPickerImage({ avatarPath, name, width, height, className }: {
+  avatarPath: string
+  name: string
+  width: number
+  height: number
+  className?: string
+}) {
+  const { url } = useSignedUrl(avatarPath)
+  return (
+    <Image
+      src={url ?? "/placeholder.svg"}
+      alt={name}
+      width={width}
+      height={height}
+      unoptimized
+      className={className}
+    />
+  )
 }
 
 export function AvatarPickerField({ id, value, onChange }: AvatarPickerFieldProps) {
@@ -107,12 +124,11 @@ export function AvatarPickerField({ id, value, onChange }: AvatarPickerFieldProp
       {displayedAvatar ? (
         <div className="w-fit overflow-hidden rounded-xl border bg-muted/20">
           <div className="aspect-square overflow-hidden border-b bg-muted/30">
-            <Image
-              src={getAvatarImageUrl(displayedAvatar)}
-              alt={displayedAvatar.name}
+            <AvatarPickerImage
+              avatarPath={displayedAvatar.avatarPath}
+              name={displayedAvatar.name}
               width={320}
               height={320}
-              unoptimized
               className="h-full w-full object-contain"
             />
           </div>
@@ -158,12 +174,11 @@ export function AvatarPickerField({ id, value, onChange }: AvatarPickerFieldProp
                         onClick={() => handleSelect(String(avatar.id))}
                       >
                         <div className="h-68 overflow-hidden border-b bg-muted/30">
-                          <Image
-                            src={getAvatarImageUrl(avatar)}
-                            alt={avatar.name}
+                          <AvatarPickerImage
+                            avatarPath={avatar.avatarPath}
+                            name={avatar.name}
                             width={320}
                             height={180}
-                            unoptimized
                             className="h-full w-full object-cover"
                           />
                         </div>
