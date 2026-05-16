@@ -3,13 +3,14 @@
 import Image from "next/image"
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { BotIcon, PencilIcon, PlusIcon } from "lucide-react"
+import { BotIcon, PencilIcon, PlusIcon, VideoIcon } from "lucide-react"
 
 import type { AvatarItem } from "@/lib/types"
 import { authFetcher } from "@/lib/utils/auth-fetcher"
 import { useSignedUrl } from "@/lib/hooks/use-signed-url"
 import { AvatarFormDialog } from "@/components/avatars/avatar-form-dialog"
 import { DeleteAvatarDialog } from "@/components/avatars/delete-avatar-dialog"
+import { GenerateVideoDialog } from "@/components/avatars/generate-video-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -53,6 +54,7 @@ export function AvatarsClient() {
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<AvatarItem | null>(null)
+  const [generating, setGenerating] = useState<AvatarItem | null>(null)
   const requestUrl = `/api/avatars?page=${page}&pageSize=${PAGE_SIZE}`
   const { data, isLoading, mutate, isValidating } = useSWR(
     requestUrl,
@@ -179,6 +181,13 @@ export function AvatarsClient() {
                               <PencilIcon data-icon="inline-start" />
                               编辑
                             </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => setGenerating(avatar)}
+                            >
+                              <VideoIcon data-icon="inline-start" />
+                              生成
+                            </Button>
                           </div>
                         </div>
                       </CardContent>
@@ -241,9 +250,20 @@ export function AvatarsClient() {
         key={`${editing?.id ?? "new"}-${open ? "open" : "closed"}`}
         avatar={editing}
         open={open}
-        onOpenChange={handleOpenChange}
-        onSuccess={() => void refreshCurrentPage()}
+        onOpenChangeAction={handleOpenChange}
+        onSuccessAction={() => void refreshCurrentPage()}
       />
+      {generating ? (
+        <GenerateVideoDialog
+          key={generating.id}
+          avatar={generating}
+          open={true}
+          onOpenChangeAction={(nextOpen) => {
+            if (!nextOpen) setGenerating(null)
+          }}
+          onSuccessAction={() => void refreshCurrentPage()}
+        />
+      ) : null}
     </div>
   )
 }

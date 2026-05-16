@@ -36,26 +36,26 @@ function getInitialFormState(avatar: AvatarItem | null) {
 
 export function AvatarFormDialog({
   open,
-  onOpenChange,
+  onOpenChangeAction,
   avatar,
-  onSuccess,
+  onSuccessAction,
 }: {
   open: boolean
-  onOpenChange: (open: boolean) => void
+  onOpenChangeAction: (open: boolean) => void
   avatar: AvatarItem | null
-  onSuccess: () => void
+  onSuccessAction: () => void
 }) {
   const dialogKey = avatar
     ? `avatar-${avatar.id}-${open ? "open" : "closed"}`
     : `new-${open ? "open" : "closed"}`
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChangeAction}>
       <AvatarFormDialogContent
         key={dialogKey}
         avatar={avatar}
-        onOpenChange={onOpenChange}
-        onSuccess={onSuccess}
+        onOpenChangeAction={onOpenChangeAction}
+        onSuccessAction={onSuccessAction}
       />
     </Dialog>
   )
@@ -63,12 +63,12 @@ export function AvatarFormDialog({
 
 function AvatarFormDialogContent({
   avatar,
-  onOpenChange,
-  onSuccess,
+  onOpenChangeAction,
+  onSuccessAction,
 }: {
   avatar: AvatarItem | null
-  onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onOpenChangeAction: (open: boolean) => void
+  onSuccessAction: () => void
 }) {
   const [form, setForm] = useState(() => getInitialFormState(avatar))
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
@@ -119,8 +119,8 @@ function AvatarFormDialogContent({
       }
 
       toast.success(avatar ? "数字人已更新" : "数字人已创建")
-      onOpenChange(false)
-      onSuccess()
+      onOpenChangeAction(false)
+      onSuccessAction()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "保存失败")
     } finally {
@@ -195,7 +195,7 @@ function AvatarFormDialogContent({
       <DialogFooter>
         <Button
           variant="outline"
-          onClick={() => onOpenChange(false)}
+          onClick={() => onOpenChangeAction(false)}
           disabled={submitting}
         >
           取消
