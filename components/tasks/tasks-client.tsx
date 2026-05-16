@@ -218,7 +218,7 @@ function TaskCard({ task, onRefresh }: { task: TaskItem; onRefresh: () => void }
       <CardHeader className="border-b">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <CardTitle className="text-base">任务 #{task.genTaskId} {task.avatarName ?? "数字人已删除"}</CardTitle>
+            <CardTitle className="text-base">任务 #{task.runninghubId} {task.avatarName ?? "数字人已删除"}</CardTitle>
             <CardDescription>{new Date(task.createTime).toLocaleString()}</CardDescription>
           </div>
           <div className="flex items-center gap-2">
