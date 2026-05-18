@@ -142,8 +142,8 @@ export function GenerateVideoDialog({
                     {unusedScripts.map((script) => (
                       <SelectItem key={script.id} value={String(script.id)}>
                         #{script.id}{" "}
-                        {script.content.length > 50
-                          ? script.content.slice(0, 50) + "..."
+                        {script.content.length > 25
+                          ? script.content.slice(0, 25) + "..."
                           : script.content}
                       </SelectItem>
                     ))}
